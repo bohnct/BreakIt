@@ -47,6 +47,17 @@ html { overflow-x: hidden; }
   margin: 0 auto;
   padding: env(safe-area-inset-top) calc(var(--gutter) + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
 }
+/* Babas Game spreads out in landscape. */
+#app.wide { max-width: min(1040px, 100%); }
+/* A phone held sideways is short, so tighten the header and buttons to leave room for the cards. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #app.wide .bar { min-height: 44px; margin-bottom: 0; }
+  #app.wide .limit:empty { min-height: 0; }
+  #app.wide .stage { gap: 8px; margin-top: 0; }
+  #app.wide .controls .btn { min-height: 34px; }
+  #app.wide .sol-status { margin-bottom: -2px; }
+  #app.wide { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+}
 
 a { color: inherit; text-decoration: none; }
 h1, h2 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
@@ -318,7 +329,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .btn:disabled:active { background: transparent; color: var(--fg); }
 
 /* Card games */
-.sol-status { align-self: stretch; text-align: right; font-size: 13px; margin-bottom: -12px; font-variant-numeric: tabular-nums; }
+.sol-status { align-self: stretch; text-align: right; font-size: 13px; min-height: 17px; margin-bottom: -12px; font-variant-numeric: tabular-nums; }
+.sol-land .controls { flex-direction: column; gap: 6px; z-index: 2000; }
+.sol-land .controls .btn { min-height: 34px; padding: 0 8px; font-size: 14px; }
 /* z-index 0 keeps the cards' own stacking inside the table, so the win card always sits above. */
 .sol-table { position: relative; z-index: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 .sol-card, .sol-slot {

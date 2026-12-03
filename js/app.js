@@ -28,6 +28,16 @@ function renderHome(el) {
         h('span', { class: 'tile-sub' }, 'Theme, play time, stats'))));
 }
 
+// Babas Game can be played sideways; every other screen stays upright. Locking only works in
+// the installed app on some phones, so failures are ignored.
+function setOrientation(anyWay) {
+  const o = screen.orientation;
+  try {
+    if (anyWay) o?.unlock?.();
+    else o?.lock?.('portrait')?.catch(() => {});
+  } catch {}
+}
+
 async function route() {
   const id = ++routeId;
   current?.unmount?.();
@@ -37,6 +47,7 @@ async function route() {
   window.scrollTo(0, 0);
 
   const { parts, query } = parseHash();
+  setOrientation(parts[0] === 'game' && parts[1] === 'solitaire' && parts[2] === 'play');
   if (parts.length === 0) return renderHome(app);
   if (parts[0] === 'settings') return renderSettings(app);
   const game = parts[0] === 'game' && getGame(parts[1]);

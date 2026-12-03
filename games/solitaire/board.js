@@ -79,6 +79,9 @@ export function mountBoard(el, query) {
   const limitEl = h('div', { class: 'limit muted' });
   const stage = h('div', { class: 'stage' }, h('div', { class: 'loading' }, h('div', { class: 'spinner' }), 'Baba is shuffling…'));
   el.append(bar, limitEl, stage);
+  // Let the page grow wider than usual so the table can spread out in landscape.
+  el.classList.add('wide');
+  cleanups.push(() => el.classList.remove('wide'));
 
   const showLimit = rem => { limitEl.textContent = rem == null ? '' : `Play time left ${fmtTime(rem / 1000)}`; };
   showLimit(playtimer.remainingMs());
@@ -125,21 +128,48 @@ export function mountBoard(el, query) {
     const colSlots = [0, 1, 2, 3, 4, 5, 6].map(() => slot('col'));
 
     // --- Layout ---
-    let cw = 40, ch = 56;
+    // Portrait: stock, waste and foundations in a row above the seven columns.
+    // Landscape: stock and waste on the left, foundations in a 2×2 block on the right, so the
+    // columns get the full height of the screen.
+    let cw = 40, ch = 56, land = false;
     const size = () => {
-      const W = Math.min(viewWidth() - 32, 528);
-      cw = Math.floor((W - GAP * 6) / 7);
-      ch = Math.round(cw * 1.42);
+      land = viewWidth() > viewHeight() * 1.15;
+      let W;
+      if (land) {
+        // 11 card widths: 2 on the left, 7 columns, 2 on the right, with wider gaps between groups.
+        const fitW = (Math.min(viewWidth() - 32, 1000) - GAP * 14) / 11;
+        if (controls.parentNode !== table) table.append(controls); // measure without the button row
+        const roomH = viewHeight() - table.getBoundingClientRect().top / zoom() - 16;
+        const fitH = Math.max(36, roomH / 2.35) / 1.42;
+        cw = Math.floor(Math.min(fitW, fitH));
+        ch = Math.round(cw * 1.42);
+        W = cw * 11 + GAP * 14;
+      } else {
+        W = Math.min(viewWidth() - 32, 528);
+        cw = Math.floor((W - GAP * 6) / 7);
+        ch = Math.round(cw * 1.42);
+      }
       table.style.width = `${W}px`;
+      // Landscape: the buttons stack in the empty space under the stock and waste.
+      stage.classList.toggle('sol-land', land);
+      if (land && controls.parentNode !== table) table.append(controls);
+      if (!land && controls.parentNode !== stage) stage.append(controls);
+      controls.style.cssText = land ? `position:absolute;left:0;top:${Math.round(ch * 1.56) + GAP * 3}px;width:${cw * 2 + GAP}px` : '';
       table.style.setProperty('--cw', `${cw}px`);
       table.style.setProperty('--ch', `${ch}px`);
       render();
     };
-    const colX = i => i * (cw + GAP);
-    const tabY = () => ch + GAP * 3;
+    const tabX0 = () => (land ? (cw + GAP) * 2 + GAP * 2 : 0);
+    const colX = i => tabX0() + i * (cw + GAP);
+    const tabY = () => (land ? 0 : ch + GAP * 3);
+    const stockPos = () => [0, 0];
+    const wastePos = () => (land ? [cw + GAP, 0] : [colX(1), 0]);
+    const foundPos = k => (land
+      ? [colX(7) + GAP * 2 + (k % 2) * (cw + GAP), (k >> 1) * (ch + GAP)]
+      : [colX(3 + k), 0]);
 
     function columnOffsets(p) {
-      const maxH = Math.max(ch * 2, viewHeight() - table.getBoundingClientRect().top / zoom() - tabY() - 30);
+      const maxH = Math.max(ch * 2, viewHeight() - table.getBoundingClientRect().top / zoom() - tabY() - (land ? 16 : 30));
       let down = ch * 0.14, up = ch * 0.3;
       const need = p.reduce((a, c, i) => a + (i === p.length - 1 ? 0 : c < 0 ? down : up), 0) + ch;
       if (need > maxH) {
@@ -158,22 +188,25 @@ export function mountBoard(el, query) {
         e.classList.toggle('back', !faceUp);
         e.hidden = false;
       };
-      stockSlot.style.transform = `translate(${colX(0)}px, 0)`;
+      stockSlot.style.transform = `translate(${stockPos()[0]}px, ${stockPos()[1]}px)`;
       stockSlot.textContent = s.stock.length ? '' : canDraw(s) ? '↻' : '';
-      foundSlots.forEach((e, k) => { e.style.transform = `translate(${colX(3 + k)}px, 0)`; });
+      foundSlots.forEach((e, k) => { e.style.transform = `translate(${foundPos(k)[0]}px, ${foundPos(k)[1]}px)`; });
       colSlots.forEach((e, k) => { e.style.transform = `translate(${colX(k)}px, ${tabY()}px)`; });
 
-      s.stock.forEach((c, i) => place(c, colX(0), 0, 10 + i, false));
+      s.stock.forEach((c, i) => place(c, stockPos()[0], stockPos()[1], 10 + i, false));
       const fan = s.draw === 3 ? Math.min(3, s.waste.length) : 1;
       s.waste.forEach((c, i) => {
         const fromEnd = s.waste.length - 1 - i;
-        const shift = fromEnd < fan ? (fan - 1 - fromEnd) * cw * 0.32 : 0;
-        place(c, colX(1) + shift, 0, 100 + i, true);
+        const step = fromEnd < fan ? fan - 1 - fromEnd : 0;
+        const [wx, wy] = wastePos();
+        // Landscape fans the waste downward, so the top cards' corners still show.
+        if (land) place(c, wx, wy + step * ch * 0.28, 100 + i, true);
+        else place(c, wx + step * cw * 0.32, wy, 100 + i, true);
       });
       s.found.forEach((n, k) => {
         for (let r = 1; r <= 13; r++) {
           const c = k * 13 + r;
-          if (r <= n) place(c, colX(3 + k), 0, 200 + r, true);
+          if (r <= n) place(c, foundPos(k)[0], foundPos(k)[1], 200 + r, true);
         }
       });
       s.tab.forEach((p, col) => {
@@ -185,7 +218,7 @@ export function mountBoard(el, query) {
         });
       });
       // Highest point the table reaches, so the page leaves room for it.
-      let bottom = tabY() + ch;
+      let bottom = land ? Math.max(ch * 2 + GAP, Math.round(ch * 1.56) + GAP * 3 + controls.offsetHeight) : tabY() + ch;
       s.tab.forEach(p => {
         const { down, up } = columnOffsets(p);
         bottom = Math.max(bottom, tabY() + p.slice(0, -1).reduce((a, c) => a + (c < 0 ? down : up), 0) + ch);
@@ -309,11 +342,13 @@ export function mountBoard(el, query) {
       }
       // Dropped on a foundation, or on a column.
       for (let k = 0; k < 4; k++) {
-        if (pointIn(e, colX(3 + k) - GAP, -GAP, cw + GAP * 2, ch + GAP * 2) && tryMove(d.loc, 'found')) return;
+        if (pointIn(e, foundPos(k)[0] - GAP, foundPos(k)[1] - GAP, cw + GAP * 2, ch + GAP * 2) && tryMove(d.loc, 'found')) return;
       }
       const r = table.getBoundingClientRect(), z = zoom();
-      const col = Math.max(0, Math.min(6, Math.floor(((e.clientX - r.left) / z + GAP / 2) / (cw + GAP))));
-      if ((e.clientY - r.top) / z > tabY() - GAP && tryMove(d.loc, col)) return;
+      const px = (e.clientX - r.left) / z;
+      const col = Math.max(0, Math.min(6, Math.floor((px - tabX0() + GAP / 2) / (cw + GAP))));
+      const inCols = land ? px > tabX0() - GAP && px < colX(7) : (e.clientY - r.top) / z > tabY() - GAP;
+      if (inCols && tryMove(d.loc, col)) return;
       render();
     };
     table.addEventListener('pointerup', endDrag);

@@ -51,6 +51,7 @@ Tap the deck to turn cards over. Tap a card to send it to the best place, or dra
 
 - **Random deal:** draw 1 or 3 with unlimited passes, always winnable. A solver checks each deal first.
 - **Custom deal:** pick draw 1 or 3, unlimited, 3 or 1 passes through the deck, and always-winnable or any deal.
+- **Landscape:** turn the phone sideways while playing and the stock and waste move to the left, the foundations to a 2×2 block on the right, and the columns get the full height. Every other screen stays upright where the phone allows it.
 
 **Gedos Game**: Hola, with only sevens wild.
 Play 1 v 1 against Gedo, or 2 v 2 with Gedo as your partner against Kelsey and Carter. Players sit around the table, each played card lands in the middle in front of whoever played it, and the cards each player wins pile up face down beside them. Only a card of the led rank, or a seven, takes a trick over. After each round the leader takes the trick or fights on. Aces and tens score 10, the last trick of each hand scores 10, and taking every trick (a Hola) scores 170.
