@@ -54,7 +54,6 @@ html { overflow-x: hidden; }
   #app.wide .bar { min-height: 44px; margin-bottom: 0; }
   #app.wide .limit:empty { min-height: 0; }
   #app.wide .stage { gap: 8px; margin-top: 0; }
-  #app.wide .controls .btn { min-height: 34px; }
   #app.wide .sol-status { margin-bottom: -2px; }
   #app.wide { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
@@ -330,8 +329,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 
 /* Card games */
 .sol-status { align-self: stretch; text-align: right; font-size: 13px; min-height: 17px; margin-bottom: -12px; font-variant-numeric: tabular-nums; }
-.sol-land .controls { flex-direction: column; gap: 6px; z-index: 2000; }
-.sol-land .controls .btn { min-height: 34px; padding: 0 8px; font-size: 14px; }
+.sol-land .controls { max-width: none; align-items: center; gap: 8px; }
+.sol-land .controls .btn { min-height: 32px; padding: 0 14px; font-size: 14px; }
+.sol-land .controls .sol-status { margin: 0 0 0 auto; align-self: center; min-height: 0; }
 /* z-index 0 keeps the cards' own stacking inside the table, so the win card always sits above. */
 .sol-table { position: relative; z-index: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 .sol-card, .sol-slot {

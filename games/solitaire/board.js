@@ -132,16 +132,29 @@ export function mountBoard(el, query) {
     // Landscape: stock and waste on the left, foundations in a 2×2 block on the right, so the
     // columns get the full height of the screen.
     let cw = 40, ch = 56, land = false;
+    // Space left for the table: the page's own width (inside the side padding, which on iPhones
+    // includes the notch) and the height down to the bottom padding (which includes the home bar).
+    const room = () => {
+      const cs = getComputedStyle(el);
+      return {
+        w: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+        h: viewHeight() - table.getBoundingClientRect().top / zoom() - parseFloat(cs.paddingBottom),
+      };
+    };
     const size = () => {
       land = viewWidth() > viewHeight() * 1.15;
+      // Landscape: the buttons and the move count share one short row above the table.
+      stage.classList.toggle('sol-land', land);
+      if (land) controls.append(status);
+      else stage.insertBefore(status, table);
       let W;
       if (land) {
         // 11 card widths: 2 on the left, 7 columns, 2 on the right, with wider gaps between groups.
-        const fitW = (Math.min(viewWidth() - 32, 1000) - GAP * 14) / 11;
-        if (controls.parentNode !== table) table.append(controls); // measure without the button row
-        const roomH = viewHeight() - table.getBoundingClientRect().top / zoom() - 16;
-        const fitH = Math.max(36, roomH / 2.35) / 1.42;
-        cw = Math.floor(Math.min(fitW, fitH));
+        // The 2×2 foundations need just over two card heights, and the columns a little more.
+        const r = room();
+        const fitW = (Math.min(r.w, 1000) - GAP * 14) / 11;
+        const fitH = (r.h - GAP * 2) / 2.3 / 1.42;
+        cw = Math.max(24, Math.floor(Math.min(fitW, fitH)));
         ch = Math.round(cw * 1.42);
         W = cw * 11 + GAP * 14;
       } else {
@@ -150,11 +163,6 @@ export function mountBoard(el, query) {
         ch = Math.round(cw * 1.42);
       }
       table.style.width = `${W}px`;
-      // Landscape: the buttons stack in the empty space under the stock and waste.
-      stage.classList.toggle('sol-land', land);
-      if (land && controls.parentNode !== table) table.append(controls);
-      if (!land && controls.parentNode !== stage) stage.append(controls);
-      controls.style.cssText = land ? `position:absolute;left:0;top:${Math.round(ch * 1.56) + GAP * 3}px;width:${cw * 2 + GAP}px` : '';
       table.style.setProperty('--cw', `${cw}px`);
       table.style.setProperty('--ch', `${ch}px`);
       render();
@@ -169,7 +177,7 @@ export function mountBoard(el, query) {
       : [colX(3 + k), 0]);
 
     function columnOffsets(p) {
-      const maxH = Math.max(ch * 2, viewHeight() - table.getBoundingClientRect().top / zoom() - tabY() - (land ? 16 : 30));
+      const maxH = land ? Math.max(ch * 1.3, room().h - GAP * 2) : Math.max(ch * 2, viewHeight() - table.getBoundingClientRect().top / zoom() - tabY() - 30);
       let down = ch * 0.14, up = ch * 0.3;
       const need = p.reduce((a, c, i) => a + (i === p.length - 1 ? 0 : c < 0 ? down : up), 0) + ch;
       if (need > maxH) {
@@ -218,7 +226,7 @@ export function mountBoard(el, query) {
         });
       });
       // Highest point the table reaches, so the page leaves room for it.
-      let bottom = land ? Math.max(ch * 2 + GAP, Math.round(ch * 1.56) + GAP * 3 + controls.offsetHeight) : tabY() + ch;
+      let bottom = land ? ch * 2 + GAP : tabY() + ch;
       s.tab.forEach(p => {
         const { down, up } = columnOffsets(p);
         bottom = Math.max(bottom, tabY() + p.slice(0, -1).reduce((a, c) => a + (c < 0 ? down : up), 0) + ch);
@@ -403,8 +411,16 @@ export function mountBoard(el, query) {
 
     stage.replaceChildren(status, table, controls);
     size();
-    window.addEventListener('resize', size);
-    cleanups.push(() => window.removeEventListener('resize', size));
+    // iPhones can report the old size while still turning, so look again once it has settled.
+    let settle;
+    const resized = () => { size(); clearTimeout(settle); settle = setTimeout(size, 350); };
+    window.addEventListener('resize', resized);
+    window.addEventListener('orientationchange', resized);
+    cleanups.push(() => {
+      clearTimeout(settle);
+      window.removeEventListener('resize', resized);
+      window.removeEventListener('orientationchange', resized);
+    });
     playtimer.start();
     maybeFinish();
   }
