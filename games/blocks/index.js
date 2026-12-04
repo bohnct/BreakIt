@@ -48,7 +48,7 @@ function renderCustom(el) {
     h('section', { class: 'card' },
       h('h2', {}, 'Difficulty'),
       chips(DIFFICULTIES.map(d => ({ value: d, label: cap(d) })), cfg.difficulty, 'Difficulty', v => { cfg.difficulty = v; }),
-      h('p', { class: 'muted' }, 'Easy: 4 to 8 moves. Medium: 10 to 16 moves. Hard: the longest the generator can find in a few seconds, usually 20 or more moves.')),
+      h('p', { class: 'muted' }, 'Easy: 3 to 6 moves. Medium: 7 to 12 moves. Hard: 13 to 20 moves. Easy and Medium show the fewest moves left from where you are, so you can tell whether a move helped.')),
     h('section', { class: 'card' },
       h('h2', {}, 'Car park size'),
       chips(SIZES.map(s => ({ value: s, label: `${s}×${s}` })), cfg.n, 'Car park size', v => { cfg.n = v; }),

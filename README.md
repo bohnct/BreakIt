@@ -16,9 +16,10 @@ Tap a square once for ✕, twice for a pan. Drag to mark ✕ on many squares.
 **Kelsey Blocked Me In Again!**: a car park jam puzzle (rebuilt on 2026-11-05; it used to be a sliding colour-block game).
 Kelsey has boxed your red car in. Drag cars (2 squares long), trucks (3) and buses (4, on bigger car parks) to clear a path, then drive your car out through the gap in the right-hand wall. Vehicles only drive along their length, never sideways. One move is one vehicle driving any distance; a count at the top shows your moves, and the win card shows how close you came to the fewest possible. Undo and Restart sit at the top.
 
-- **Levels:** generated on the device. Vehicles are scattered over 76–86% of the car park, then a solver walks every arrangement they can reach and works out each one's fewest moves. The level starts from an arrangement with the wanted number of moves, so every level is solvable and its difficulty is measured exactly. Crowded car parks were tested to give far harder levels than sparse ones.
-  - **Easy:** 4–8 moves. **Medium:** 10–16 moves. **Hard:** the furthest arrangement found in about 2.5 seconds, usually 20 or more moves.
-- **Random level:** Medium (mostly 6×6, sometimes 7×7) or Hard (mostly 6×6, often 7×7, now and then 8×8).
+- **Levels:** generated on the device. Vehicles are scattered over the car park (65–75% full on 6×6, about 11 vehicles; 76–86% on 7×7 and 8×8), then a solver walks every arrangement they can reach and works out each one's fewest moves. The level starts from an arrangement with the wanted number of moves, so every level is solvable and its difficulty is measured exactly. Packed car parks (as 6×6 used to be) are so jammed that shuffling at random wins faster than thinking, so 6×6 now leaves more room to see who blocks whom.
+  - **Easy:** 3–6 moves. **Medium:** 7–12 moves. **Hard:** 13–20 moves.
+- **Best from here:** on Easy and Medium the count at the top also shows the fewest moves left from where the vehicles are now, so a good move lowers it and a wasted one doesn't. Hard leaves you to work it out.
+- **Random level:** 6×6 Easy (1 in 5), Medium (2 in 5) or Hard (2 in 5), with a 7×7 now and then on Hard.
 - **Custom level:** pick the difficulty and the size (6×6, 7×7 or 8×8).
 - **Stats:** new for the car game (the old block game's stats were cleared), including how many levels you finished in the fewest moves.
 

@@ -2,15 +2,15 @@ import { h, header, fmtTime, viewWidth, viewHeight, zoom } from '../../js/ui.js'
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
-import { generateLevel, range, solved, DIFFICULTIES } from './engine.js';
+import { generateLevel, range, solved, stateKey, DIFFICULTIES } from './engine.js';
 import { stats } from './stats.js';
 
 const HOME = '#/game/blocks';
 const SAVE_KEY = 'games.blocks.cars.saved';
 const PAD = 14; // frame padding in px, as in .bj-frame
 export const SIZES = [6, 7, 8];
-// Random levels: Hard is mostly 6×6, sometimes 7×7 and now and then 8×8.
-const RANDOM_SIZES = { medium: [6, 6, 6, 7], hard: [6, 6, 6, 6, 7, 7, 7, 8] };
+// Random levels: 6×6, with a 7×7 now and then on Hard. 8×8 is a custom choice only.
+const RANDOM_SIZES = { easy: [6], medium: [6], hard: [6, 6, 6, 7] };
 // Your car is red; everything else takes the rest of the palette.
 const YOURS = '#f94144';
 const COLOURS = ['#f8961e', '#f9c74f', '#90be6d', '#43aa8b', '#577590']; // no orange: too close to red
@@ -35,10 +35,30 @@ function generateAsync(opts) {
   });
 }
 
+// The "best from here" table for a level, worked out in the worker: a Map from arrangement to
+// fewest moves left. Resolves null if it can't be made; the game then just counts moves.
+function bestTableAsync(level) {
+  return new Promise(resolve => {
+    let worker;
+    try {
+      worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    } catch {
+      return resolve(null);
+    }
+    worker.onmessage = e => { worker.terminate(); resolve(e.data ? new Map(e.data) : null); };
+    worker.onerror = () => { worker.terminate(); resolve(null); };
+    worker.postMessage({ table: true, level: { n: level.n, vehicles: level.vehicles, start: level.start } });
+  });
+}
+// Easy and Medium show the fewest moves left as you play, so you can tell whether a move helped.
+// Hard leaves you to work it out.
+const SHOWS_BEST = d => d !== 'hard';
+
 // Level settings from the URL (custom) or picked at random.
 export function optsFromQuery(query) {
   if (query.get('mode') !== 'custom') {
-    const difficulty = Math.random() < 0.5 ? 'medium' : 'hard';
+    const r = Math.random();
+    const difficulty = r < 0.2 ? 'easy' : r < 0.6 ? 'medium' : 'hard';
     return { n: pick(RANDOM_SIZES[difficulty]), difficulty };
   }
   const n = +query.get('n');
@@ -134,10 +154,15 @@ export function mountBoard(el, query) {
       const y = v.h ? `calc(var(--cell) * ${v.at})` : `calc(var(--cell) * ${pos[i]} + ${offset}px)`;
       els[i].style.transform = `translate(${x}, ${y})`;
     };
+    let bestMap = null;
     const render = () => {
       vehicles.forEach((_, i) => place(i));
-      count.textContent = `${moves} move${moves === 1 ? '' : 's'}`;
+      const left = bestMap?.get(stateKey(pos));
+      count.textContent = `${moves} move${moves === 1 ? '' : 's'}` + (left != null && left !== Infinity && !over ? ` · best from here ${left}` : '');
     };
+    if (SHOWS_BEST(level.difficulty)) {
+      bestTableAsync(level).then(map => { if (alive && map) { bestMap = map; render(); } });
+    }
 
     // --- Driving ---
     // A vehicle follows the finger along its length, stopping at whatever is in the way, and
