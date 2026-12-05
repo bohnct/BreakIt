@@ -93,6 +93,12 @@ An unfinished game saves itself whenever you leave it: the back arrow, switching
 
 No game has a countdown timer. Each one shows how long you've been playing, which feeds your stats.
 
+**Race a friend** (added 2026-12-05): two phones play the same level and compare times.
+- **Connect:** in Settings, one phone taps **Host** and shows a 4-letter code; the other types the code and taps **Join**. Both phones need to be online. PeerJS's free public server only introduces the two phones; after that they talk directly. The connection lasts until either phone taps Disconnect or closes the app.
+- **Picking:** picks alternate, starting with the host. On your pick, start any puzzle (any game except Gedos Game) as usual and your friend gets the exact same level. A bar along the bottom of their screen says what you picked, with a Play button. Picks alternate however the race ends. The home screen shows a quiet line saying whose pick it is.
+- **Results:** each phone times itself with the game's usual timer, so it doesn't matter who starts first. When you finish, the bar shows both times and who won. Leaving a race level before finishing counts as giving up, and your friend is told.
+- Playing your friend's level replaces your own unfinished game of the same kind, like starting any new game.
+
 **Settings**
 - **Theme:** Night (black with white accents) or Day (the reverse).
 - **Play-time limit (optional):** when it runs out you are sent back to the main menu. The game in progress is saved, and a Continue button appears on that game's page.
@@ -129,5 +135,6 @@ Then open http://localhost:8000.
 2. Register it in `js/games.js`.
 3. Add its files to `FILES` in `sw.js` so it works offline.
 4. Call `playtimer.start()` while the game is being played, so the play-time limit counts it.
+5. For racing a friend (puzzles only): on mount use `race.take(id, query)` as the saved game when not resuming, call `race.share(id, snapshot)` with the fresh save object when a new level starts, and `race.finish(id, seconds)` on a win. See `js/race.js`.
 
 App icons: `icons/icon.svg` is the source (Hugeicons Pan, white on black). The PNGs are rendered from it.

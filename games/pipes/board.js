@@ -2,6 +2,7 @@ import { h, header, fmtTime, viewWidth, viewHeight, zoom } from '../../js/ui.js'
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import * as race from '../../js/race.js';
 import { generateLevel, flow, rotate, degree, DR, DC, DIFFICULTIES, SIZES } from './engine.js';
 import { stats } from './stats.js';
 
@@ -92,7 +93,7 @@ const tapSvg = (x, y) => `<g transform="translate(${x} ${y})"><circle r=".24" fi
 const leakSvg = (x, y) => `<g transform="translate(${x} ${y})" class="pp-leak"><circle r=".1" fill="${WATER}"/><circle cx=".13" cy="-.08" r=".045" fill="${WATER}"/><circle cx="-.12" cy="-.09" r=".04" fill="${WATER}"/></g>`;
 
 export function mountBoard(el, query) {
-  const saved = query.get('resume') ? getSavedGame() : null;
+  const saved = query.get('resume') ? getSavedGame() : race.take('pipes', query);
   if (saved) remove(SAVE_KEY);
   const mode = saved ? saved.mode : query.get('mode') === 'custom' ? 'custom' : 'random';
   const opts = saved ? saved.opts : optsFromQuery(query);
@@ -277,6 +278,7 @@ export function mountBoard(el, query) {
       svg.classList.add('won');
       const seconds = Math.round(acc / 1000);
       stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, n });
+      race.finish('pipes', seconds);
       setTimeout(() => stage.append(h('div', { class: 'win card' },
         h('h2', {}, 'Garden watered'),
         h('p', { class: 'win-time' }, fmtTime(seconds)),
@@ -292,7 +294,9 @@ export function mountBoard(el, query) {
       timerEl.textContent = fmtTime(Math.floor(acc / 1000));
     }, 250);
     cleanups.push(() => clearInterval(clock));
-    cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, { mode, opts, level, turns, locked, history: history.slice(-100), acc }); }));
+    const snapshot = () => ({ mode, opts, level, turns, locked, history: history.slice(-100), acc });
+    if (!resume) race.share('pipes', snapshot());
+    cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, snapshot()); }));
 
     size();
     render(false);

@@ -2,6 +2,7 @@ import { h, header, fmtTime } from '../../js/ui.js';
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import * as race from '../../js/race.js';
 import { generate, DIFFICULTIES } from './generator.js';
 import { recordStart, recordWin } from './stats.js';
 
@@ -74,7 +75,7 @@ function generateAsync(n, difficulty) {
 }
 
 export function mountBoard(el, query) {
-  const saved = query.get('resume') ? getSavedGame() : null;
+  const saved = query.get('resume') ? getSavedGame() : race.take('pans', query);
   let mode = query.get('mode') === 'custom' ? 'custom' : 'random';
   let n, difficulty;
   if (saved) {
@@ -121,11 +122,9 @@ export function mountBoard(el, query) {
     const history = [];
     let seconds = resume?.seconds ?? 0, won = false;
 
-    const saveProgress = () => {
-      if (won) return;
-      save(SAVE_KEY, { mode, n, difficulty, puzzle, colours, state: [...state], seconds });
-    };
-    cleanups.push(autosave(saveProgress));
+    const snapshot = () => ({ mode, n, difficulty, puzzle, colours, state: [...state], seconds });
+    if (!resume) race.share('pans', snapshot());
+    cleanups.push(autosave(() => { if (!won) save(SAVE_KEY, snapshot()); }));
 
     playtimer.start();
     cleanups.push(playtimer.onTick(showLimit));
@@ -263,6 +262,7 @@ export function mountBoard(el, query) {
       remove(SAVE_KEY);
       playtimer.stop();
       recordWin({ n, d: difficulty, s: seconds, m: mode });
+      race.finish('pans', seconds);
       grid.classList.add('won');
       const controls = stage.querySelector('.controls');
       if (controls) controls.hidden = true; // hidden, not removed, so the board stays put

@@ -3,6 +3,7 @@ import { load, save, remove } from '../../js/storage.js';
 import { SORT_COLOURS } from '../../js/colours.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import * as race from '../../js/race.js';
 import { DIFFICULTIES, TRUCK, generateLevel, newGame, tick, tap, canTap, cubeSpot, onTrack, trackFull } from './engine.js';
 import { stats } from './stats.js';
 
@@ -59,7 +60,7 @@ function generateAsync(opts) {
 }
 
 export function mountBoard(el, query) {
-  const saved = query.get('resume') ? getSavedGame() : null;
+  const saved = query.get('resume') ? getSavedGame() : race.take('loop', query);
   remove(SAVE_KEY); // resumed, or replaced by this new game
   const mode = saved ? saved.mode : query.get('mode') === 'custom' ? 'custom' : 'random';
   const opts = saved ? saved.opts : optsFromQuery(query);
@@ -388,6 +389,7 @@ export function mountBoard(el, query) {
       const seconds = Math.round(acc / 1000);
       if (s.result === 'win') {
         stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, taps: s.taps });
+        race.finish('loop', seconds);
         stage.append(h('div', { class: 'win card' },
           h('h2', {}, 'All sorted'),
           h('p', { class: 'win-time' }, fmtTime(seconds)),
@@ -406,7 +408,9 @@ export function mountBoard(el, query) {
       }
     }
 
-    cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, { mode, opts, level, state: s, acc }); }));
+    const snapshot = () => ({ mode, opts, level, state: s, acc });
+    if (!resumeState) race.share('loop', snapshot());
+    cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, snapshot()); }));
     size();
     window.addEventListener('resize', size);
     cleanups.push(() => window.removeEventListener('resize', size));

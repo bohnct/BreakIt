@@ -2,6 +2,7 @@ import { h, header, fmtTime, viewWidth, viewHeight, zoom } from '../../js/ui.js'
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import * as race from '../../js/race.js';
 import { generateLevel, DIFFICULTIES, SIZES } from './engine.js';
 import { stats } from './stats.js';
 
@@ -48,7 +49,7 @@ function generateAsync(opts) {
 export const linked = (level, paths) => paths.filter((p, c) => p.length > 1 && level.ends[c].includes(p[0]) && level.ends[c].includes(p[p.length - 1])).length;
 
 export function mountBoard(el, query) {
-  const saved = query.get('resume') ? getSavedGame() : null;
+  const saved = query.get('resume') ? getSavedGame() : race.take('links', query);
   if (saved) remove(SAVE_KEY);
   const mode = saved ? saved.mode : query.get('mode') === 'custom' ? 'custom' : 'random';
   const opts = saved ? saved.opts : optsFromQuery(query);
@@ -238,6 +239,7 @@ export function mountBoard(el, query) {
       controls.hidden = true;
       const seconds = Math.round(acc / 1000);
       stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, n });
+      race.finish('links', seconds);
       setTimeout(() => stage.append(h('div', { class: 'win card' },
         h('h2', {}, 'All linked'),
         h('p', { class: 'win-time' }, fmtTime(seconds)),
@@ -253,7 +255,9 @@ export function mountBoard(el, query) {
       timerEl.textContent = fmtTime(Math.floor(acc / 1000));
     }, 250);
     cleanups.push(() => clearInterval(clock));
-    cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, { mode, opts, level, paths, history: history.slice(-50), acc }); }));
+    const snapshot = () => ({ mode, opts, level, paths, history: history.slice(-50), acc });
+    if (!resume) race.share('links', snapshot());
+    cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, snapshot()); }));
 
     size();
     render();

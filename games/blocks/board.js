@@ -2,6 +2,7 @@ import { h, header, fmtTime, viewWidth, viewHeight, zoom } from '../../js/ui.js'
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import * as race from '../../js/race.js';
 import { generateLevel, range, solved, stateKey, DIFFICULTIES } from './engine.js';
 import { stats } from './stats.js';
 
@@ -80,7 +81,7 @@ function details(v) {
 }
 
 export function mountBoard(el, query) {
-  const saved = query.get('resume') ? getSavedGame() : null;
+  const saved = query.get('resume') ? getSavedGame() : race.take('blocks', query);
   if (saved) remove(SAVE_KEY);
   const mode = saved ? saved.mode : query.get('mode') === 'custom' ? 'custom' : 'random';
   const opts = saved ? saved.opts : optsFromQuery(query);
@@ -227,7 +228,9 @@ export function mountBoard(el, query) {
     }, 250);
     cleanups.push(() => clearInterval(clock));
     cleanups.push(playtimer.onTick(showLimit));
-    cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, { mode, opts, level, pos, moves, history, acc }); }));
+    const snapshot = () => ({ mode, opts, level, pos, moves, history, acc });
+    if (!resume) race.share('blocks', snapshot());
+    cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, snapshot()); }));
 
     const nextHref = () => `${mode === 'custom' ? customHref(opts) : `${HOME}/play?mode=random`}&k=${Date.now()}`;
     function win() {
@@ -241,6 +244,7 @@ export function mountBoard(el, query) {
       els[0].style.transform = `translate(calc(var(--cell) * ${n + 1}), calc(var(--cell) * ${exitAt}))`;
       const seconds = Math.round(acc / 1000);
       stats.recordWin({ s: seconds, m: mode, n, d: level.difficulty, mv: moves, best: level.best });
+      race.finish('blocks', seconds);
       setTimeout(() => stage.append(h('div', { class: 'win card' },
         h('h2', {}, 'Free at last'),
         h('p', { class: 'win-time' }, fmtTime(seconds)),

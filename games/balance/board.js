@@ -2,6 +2,7 @@ import { h, header, fmtTime, viewWidth } from '../../js/ui.js';
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import * as race from '../../js/race.js';
 import { DIFFICULTIES, POS, newLevel, torque, solved } from './engine.js';
 import { stats } from './stats.js';
 
@@ -25,7 +26,7 @@ const blockEl = (b, i) => h('div', { class: 'bp-block', 'data-i': i, style: `--c
   b.shape.flatMap(row => [...row].map(ch => h('span', { class: ch === '#' ? 'bp-cell' : 'bp-gap', style: ch === '#' ? `background:${b.colour}` : null }))));
 
 export function mountBoard(el, query) {
-  const saved = query.get('resume') ? getSavedGame() : null;
+  const saved = query.get('resume') ? getSavedGame() : race.take('balance', query);
   remove(SAVE_KEY); // resumed, or replaced by this new game
   const mode = saved ? saved.mode : query.get('mode') === 'custom' ? 'custom' : 'random';
   const opts = saved ? saved.opts : optsFromQuery(query);
@@ -134,6 +135,7 @@ export function mountBoard(el, query) {
     stage.classList.add('done');
     const seconds = Math.round(acc / 1000);
     stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, n: blocks.length });
+    race.finish('balance', seconds);
     // Let the beam settle level before the card appears.
     setTimeout(() => stage.append(h('div', { class: 'win card' },
       h('h2', {}, 'Balanced'),
@@ -150,7 +152,9 @@ export function mountBoard(el, query) {
     timerEl.textContent = fmtTime(Math.floor(acc / 1000));
   }, 250);
   cleanups.push(() => clearInterval(clock));
-  cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, { mode, opts, level, place, acc }); }));
+  const snapshot = () => ({ mode, opts, level, place, acc });
+  if (!saved) race.share('balance', snapshot());
+  cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, snapshot()); }));
 
   size();
   render();
