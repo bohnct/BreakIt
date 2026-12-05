@@ -1,6 +1,9 @@
 // Race a friend: two phones play the same level and compare times. Connect from Settings: one
-// phone hosts and shows a code, the other types it in. PeerJS's free public server only
-// introduces the phones; after that they talk directly. Picks alternate, host first.
+// phone hosts and shows a code, the other types it in. Picks alternate, host first.
+//
+// Messages go through ntfy.sh, a free public message server: no account, and no direct link
+// between the phones, which cell networks usually block. Each code is a topic there. ntfy.sh
+// keeps messages for 12 hours, so a phone that sleeps or reloads catches up where it left off.
 //
 // Each puzzle board makes three calls:
 //   race.take(id, query)     on mount: the friend's level (a save object), or null
@@ -9,23 +12,34 @@
 // The level travels as the game's own save object, so the friend's board simply resumes it.
 import { games } from './games.js';
 import { h, toast, fmtTime } from './ui.js';
+import { load, save } from './storage.js';
 
-const PREFIX = 'breakit-race-';
+const SERVER = 'https://ntfy.sh/';
+const PREFIX = 'breakit-race-v1-';
+const KEY = 'race.link';
+const PART = 1800; // characters per message part; ntfy.sh turns bodies over 4 KB into files
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L or O to mix up with numbers
+const randomCode = (n, abc) => Array.from({ length: n }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
 
-let Peer = null, peer = null, conn = null;
+// Kept in storage while hosting or connected, so a reload carries on.
 let status = 'off'; // off | hosting | joining | on
-let code = '', myPick = false;
+let code = '', me = '', friend = null, isHost = false, myPick = false;
+let since = 0, lastId = null; // where to pick up the message stream
 let pending = null; // a level the friend picked, waiting for you to tap Play
+// Only in memory:
 let race = null;    // the latest race: { id, game, mine, theirs, out }
 let playing = false; // its level is on screen now
-let attempt = 0;
+let es = null, retry = 0, attempt = 0;
+const parts = {};
 const listeners = new Set();
 
 export const getStatus = () => ({ status, code, myPick });
 // fn is dropped once it returns false, so a screen can unsubscribe when it's gone.
 export function onChange(fn) { listeners.add(fn); }
-function changed() { listeners.forEach(fn => { if (fn() === false) listeners.delete(fn); }); }
+function changed() {
+  save(KEY, status === 'hosting' || status === 'on' ? { status, code, me, friend, isHost, myPick, since, lastId, pending } : null);
+  listeners.forEach(fn => { if (fn() === false) listeners.delete(fn); });
+}
 
 const title = id => games.find(g => g.id === id)?.title ?? 'a game';
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -36,59 +50,89 @@ function describe(game, snap) {
 
 // --- Connecting ---
 
-function loadPeer() {
-  if (Peer) return Promise.resolve(Peer);
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = 'js/vendor/peerjs.min.js';
-    s.onload = () => resolve(Peer = window.Peer);
-    s.onerror = () => reject(new Error('load'));
-    document.head.append(s);
-  });
-}
-
-async function newPeer(id) {
-  try { await loadPeer(); } catch { return fail('Couldn\'t start. Are you online?'); }
-  peer = id ? new Peer(id) : new Peer();
-  peer.on('error', err => {
-    if (err.type === 'unavailable-id') { peer.destroy(); host(); } // code taken: pick another
-    else if (err.type === 'peer-unavailable') fail(`No one is hosting ${code}. Check the code.`);
-    else if (status !== 'on') fail('Couldn\'t connect. Are you online?');
-  });
-  return peer;
-}
-
-export async function host() {
-  disconnect(true);
-  status = 'hosting';
-  code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
-  changed();
-  const p = await newPeer(PREFIX + code);
-  p?.on('connection', c => (conn ? c.close() : attach(c, true)));
-}
-
-export async function join(c) {
-  disconnect(true);
-  status = 'joining';
-  code = c.trim().toUpperCase();
-  changed();
-  const mine = ++attempt;
-  const p = await newPeer();
-  p?.on('open', () => attach(p.connect(PREFIX + code, { reliable: true, serialization: 'json' }), false));
-  // Some networks block direct connections between phones; don't wait forever.
-  setTimeout(() => { if (attempt === mine && status === 'joining') fail('Couldn\'t reach your friend\'s phone.'); }, 15000);
-}
-
-function attach(c, isHost) {
-  c.on('open', () => {
-    conn = c;
-    status = 'on';
-    myPick = isHost;
+// Follow the code's topic. On a reconnect, ask for everything after the last message seen.
+function listen() {
+  es?.close();
+  clearTimeout(retry);
+  if (status === 'off') return;
+  es = new EventSource(`${SERVER}${PREFIX}${code}/sse?since=${lastId || since}`);
+  es.onopen = () => { if (status === 'joining') post({ t: 'hello' }); };
+  es.onmessage = e => {
+    let m, msg;
+    try { m = JSON.parse(e.data); msg = JSON.parse(m.message); } catch { return; }
+    if (m.event !== 'message') return;
+    lastId = m.id;
+    handle(msg);
     changed();
-    toast(myPick ? 'Connected. Your pick first.' : 'Connected. Your friend picks first.');
-  });
-  c.on('data', receive);
-  c.on('close', () => { if (conn === c) fail('Your friend disconnected.'); });
+  };
+  es.onerror = () => { es.close(); retry = setTimeout(listen, 3000); };
+}
+// Phones drop the stream while the app is in the background; pick it up again on return.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && status !== 'off') listen(); });
+
+async function post(msg) {
+  const text = JSON.stringify({ ...msg, from: me });
+  // Long messages (big levels) go in parts, put back together on arrival.
+  const chunks = [];
+  for (let i = 0; i < text.length; i += PART) chunks.push(text.slice(i, i + PART));
+  const k = randomCode(6, LETTERS);
+  const bodies = chunks.length === 1 ? [text] : chunks.map((c, i) => JSON.stringify({ t: 'part', from: me, k, i, n: chunks.length, c }));
+  try {
+    for (const body of bodies) {
+      const res = await fetch(SERVER + PREFIX + code, { method: 'POST', body });
+      if (!res.ok) throw new Error(res.status);
+    }
+  } catch {
+    toast('Couldn\'t reach your friend. Check your signal.', 4000);
+  }
+}
+
+function handle(m) {
+  if (m.from === me || (m.to && m.to !== me)) return;
+  if (m.t === 'part') {
+    const got = parts[m.k] ??= [];
+    got[m.i] = m.c;
+    if (got.filter(c => c != null).length < m.n) return;
+    delete parts[m.k];
+    try { return handle(JSON.parse(got.join(''))); } catch { return; }
+  }
+  if (m.t === 'hello' && isHost && status === 'hosting') {
+    friend = m.from;
+    post({ t: 'welcome', to: friend });
+    return connected();
+  }
+  if (m.t === 'welcome' && status === 'joining') {
+    friend = m.from;
+    return connected();
+  }
+  if (status !== 'on' || m.from !== friend) return;
+  if (m.t === 'bye') fail('Your friend disconnected.');
+  else receive(m);
+}
+
+function connected() {
+  status = 'on';
+  myPick = isHost;
+  toast(myPick ? 'Connected. Your pick first.' : 'Connected. Your friend picks first.');
+}
+
+function begin(asHost, c) {
+  disconnect(true);
+  isHost = asHost;
+  code = c;
+  me = randomCode(10, 'abcdefghijkmnpqrstuvwxyz23456789');
+  since = Math.floor(Date.now() / 1000) - 30; // a little slack for a phone clock that runs fast
+  status = asHost ? 'hosting' : 'joining';
+  changed();
+  listen();
+}
+
+export function host() { begin(true, randomCode(4, LETTERS)); }
+
+export function join(c) {
+  begin(false, c.trim().toUpperCase());
+  const mine = ++attempt;
+  setTimeout(() => { if (attempt === mine && status === 'joining') fail(`No one is hosting ${code} right now. Check the code.`); }, 20000);
 }
 
 function fail(msg) {
@@ -97,19 +141,19 @@ function fail(msg) {
 }
 
 export function disconnect(quiet) {
-  const p = peer, c = conn;
-  peer = conn = pending = race = null;
+  if (status === 'on') post({ t: 'bye', to: friend });
+  es?.close();
+  clearTimeout(retry);
+  es = friend = pending = race = lastId = null;
   playing = false;
   attempt++;
   status = 'off';
-  c?.close(); // tells the friend now; destroy alone can take a while to notice
-  p?.destroy();
   if (!quiet) toast('Disconnected');
   showBanner(null);
   changed();
 }
 
-const send = msg => conn?.open && conn.send(msg);
+const send = msg => status === 'on' && post({ ...msg, to: friend });
 
 // --- Racing ---
 
@@ -117,9 +161,7 @@ function receive(msg) {
   if (msg.t === 'race') {
     pending = msg;
     myPick = true; // they picked, so the next one is yours
-    changed();
-    showBanner(`Your friend picked ${describe(msg.game, msg.level)}`,
-      h('a', { class: 'btn small', href: `#/game/${msg.game}/play?race=${msg.id}` }, 'Play'));
+    invite();
   } else if (msg.t === 'done' && race?.id === msg.id) {
     race.theirs = msg.s;
     showResult();
@@ -136,6 +178,7 @@ export function take(game, query) {
   const level = pending.level;
   pending = null;
   showBanner(null);
+  changed();
   return level;
 }
 
@@ -165,6 +208,11 @@ export function leave() {
     showBanner(null);
   }
   playing = false;
+}
+
+function invite() {
+  showBanner(`Your friend picked ${describe(pending.game, pending.level)}`,
+    h('a', { class: 'btn small', href: `#/game/${pending.game}/play?race=${pending.id}` }, 'Play'));
 }
 
 function showResult() {
@@ -238,4 +286,12 @@ export function settingsCard() {
   draw();
   onChange(draw);
   return card;
+}
+
+// Carry on after a reload (an app update, or the phone closing the app in the background).
+const kept = load(KEY, null);
+if (kept) {
+  ({ status, code, me, friend, isHost, myPick, since, lastId, pending } = kept);
+  listen();
+  if (pending) invite();
 }
