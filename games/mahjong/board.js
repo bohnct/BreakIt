@@ -3,6 +3,7 @@ import { load, save, remove } from '../../js/storage.js';
 import { SORT_COLOURS } from '../../js/colours.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import * as race from '../../js/race.js';
 import { DIFFICULTIES, SIZES, newDeal, isFree, matches, won, reshuffle } from './engine.js';
 import { stats } from './stats.js';
 
@@ -48,7 +49,7 @@ export function optsFromQuery(query) {
 export const customHref = o => `${HOME}/play?mode=custom&d=${o.difficulty}&s=${o.size}`;
 
 export function mountBoard(el, query) {
-  const saved = query.get('resume') ? getSavedGame() : null;
+  const saved = query.get('resume') ? getSavedGame() : race.take('mahjong', query);
   remove(SAVE_KEY); // resumed, or replaced by this new game
   const mode = saved ? saved.mode : query.get('mode') === 'custom' ? 'custom' : 'random';
   const opts = saved ? saved.opts : optsFromQuery(query);
@@ -171,6 +172,7 @@ export function mountBoard(el, query) {
     controls.hidden = true;
     const seconds = Math.round(acc / 1000);
     stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, z: opts.size, shuffles });
+    race.finish('mahjong', seconds);
     stage.append(h('div', { class: 'win card' },
       h('h2', {}, 'Board cleared'),
       h('p', { class: 'win-time' }, fmtTime(seconds)),
@@ -187,7 +189,9 @@ export function mountBoard(el, query) {
     timerEl.textContent = fmtTime(Math.floor(acc / 1000));
   }, 250);
   cleanups.push(() => clearInterval(clock));
-  cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, { mode, opts, deal, tiles, acc, shuffles }); }));
+  const snapshot = () => ({ mode, opts, deal, tiles, acc, shuffles });
+  if (!saved) race.share('mahjong', snapshot());
+  cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, snapshot()); }));
 
   size();
   window.addEventListener('resize', size);

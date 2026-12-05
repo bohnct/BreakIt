@@ -2,6 +2,7 @@ import { h, header, fmtTime, viewWidth, viewHeight, zoom } from '../../js/ui.js'
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import * as race from '../../js/race.js';
 import { suit, rank, SUITS, RANKS, apply, toFoundation, toColumn, canDraw, won, newDeal, clone } from './engine.js';
 import { stats } from './stats.js';
 
@@ -64,7 +65,7 @@ function cardFace(c) {
 }
 
 export function mountBoard(el, query) {
-  const saved = query.get('resume') ? getSavedGame() : null;
+  const saved = query.get('resume') ? getSavedGame() : race.take('solitaire', query);
   const mode = saved ? saved.mode : query.get('mode') === 'custom' ? 'custom' : 'random';
   const opts = saved ? saved.opts : optsFromQuery(query);
   // A random game uses whichever random-style deal is already prepared, draw 1 or 3.
@@ -396,6 +397,7 @@ export function mountBoard(el, query) {
       controls.hidden = true;
       const seconds = Math.round(acc / 1000);
       stats.recordWin({ s: seconds, m: mode, d: opts.draw, moves: s.moves });
+      race.finish('solitaire', seconds);
       stage.append(h('div', { class: 'win card' },
         h('h2', {}, 'Baba would be proud'),
         h('p', { class: 'win-time' }, fmtTime(seconds)),
@@ -405,9 +407,9 @@ export function mountBoard(el, query) {
           h('a', { class: 'btn big ghost', href: HOME }, 'Menu'))));
     }
 
-    cleanups.push(autosave(() => {
-      if (!over) save(SAVE_KEY, { mode, opts, initial, state: s, acc });
-    }));
+    const snapshot = () => ({ mode, opts, initial, state: s, acc });
+    if (!resumeState) race.share('solitaire', snapshot());
+    cleanups.push(autosave(() => { if (!over) save(SAVE_KEY, snapshot()); }));
 
     stage.replaceChildren(status, table, controls);
     size();

@@ -3,10 +3,11 @@ import { h, header, toast, fmtTime, chips, zoom } from './ui.js';
 import { applyTheme } from './theme.js';
 import { remove } from './storage.js';
 import * as playtimer from './playtimer.js';
+import { settingsCard } from './race.js';
 
 const STEPS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 
-export const APP_VERSION = '1.26.1';
+export const APP_VERSION = '1.27.0';
 
 export function renderSettings(el) {
   const s = playtimer.getSettings();
@@ -61,6 +62,7 @@ export function renderSettings(el) {
           used.textContent = fmtTime(0);
           toast('Play timer reset');
         } }, 'Reset timer'))),
+    settingsCard(),
     h('section', { class: 'card' },
       h('h2', {}, 'Data'),
       games.map(g => h('div', { class: 'row' },

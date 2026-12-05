@@ -3,6 +3,7 @@ import { h, header, toast } from './ui.js';
 import * as playtimer from './playtimer.js';
 import { renderSettings } from './settings.js';
 import { applyTheme } from './theme.js';
+import * as race from './race.js';
 
 applyTheme(playtimer.getSettings().theme);
 
@@ -25,7 +26,8 @@ function renderHome(el) {
         h('span', { class: 'tile-sub' }, g.blurb))),
       h('a', { class: 'tile ghost', href: '#/settings' },
         h('span', { class: 'tile-title' }, 'Settings'),
-        h('span', { class: 'tile-sub' }, 'Theme, play time, stats'))));
+        h('span', { class: 'tile-sub' }, 'Theme, play time, stats'))),
+    race.homeLine());
 }
 
 // Babas Game can be played sideways; every other screen stays upright. Locking only works in
@@ -43,6 +45,7 @@ async function route() {
   current?.unmount?.();
   current = null;
   playtimer.stop();
+  race.leave();
   app.replaceChildren();
   window.scrollTo(0, 0);
 
