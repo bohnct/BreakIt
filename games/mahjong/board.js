@@ -172,11 +172,12 @@ export function mountBoard(el, query) {
     controls.hidden = true;
     const seconds = Math.round(acc / 1000);
     stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, z: opts.size, shuffles });
-    race.finish('mahjong', seconds);
+    const raceInfo = race.finish('mahjong', seconds);
     stage.append(h('div', { class: 'win card' },
       h('h2', {}, 'Board cleared'),
       h('p', { class: 'win-time' }, fmtTime(seconds)),
       h('p', { class: 'muted' }, shuffles ? `${shuffles} shuffle${shuffles > 1 ? 's' : ''} used` : 'No shuffles needed'),
+      raceInfo,
       h('div', { class: 'row-btns' },
         h('a', { class: 'btn big', href: nextHref() }, 'Next board'),
         h('a', { class: 'btn big ghost', href: HOME }, 'Menu'))));

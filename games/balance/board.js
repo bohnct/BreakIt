@@ -135,11 +135,12 @@ export function mountBoard(el, query) {
     stage.classList.add('done');
     const seconds = Math.round(acc / 1000);
     stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, n: blocks.length });
-    race.finish('balance', seconds);
+    const raceInfo = race.finish('balance', seconds);
     // Let the beam settle level before the card appears.
     setTimeout(() => stage.append(h('div', { class: 'win card' },
       h('h2', {}, 'Balanced'),
       h('p', { class: 'win-time' }, fmtTime(seconds)),
+      raceInfo,
       h('div', { class: 'row-btns' },
         h('a', { class: 'btn big', href: nextHref() }, 'Next level'),
         h('a', { class: 'btn big ghost', href: HOME }, 'Menu')))), 700);

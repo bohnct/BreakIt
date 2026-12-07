@@ -262,7 +262,7 @@ export function mountBoard(el, query) {
       remove(SAVE_KEY);
       playtimer.stop();
       recordWin({ n, d: difficulty, s: seconds, m: mode });
-      race.finish('pans', seconds);
+      const raceInfo = race.finish('pans', seconds);
       grid.classList.add('won');
       const controls = stage.querySelector('.controls');
       if (controls) controls.hidden = true; // hidden, not removed, so the board stays put
@@ -272,6 +272,7 @@ export function mountBoard(el, query) {
       stage.append(h('div', { class: 'win card' },
         h('h2', {}, 'Found them all'),
         h('p', { class: 'win-time' }, fmtTime(seconds)),
+        raceInfo,
         h('div', { class: 'row-btns' },
           h('a', { class: 'btn big', href: nextHref }, 'Next level'),
           h('a', { class: 'btn big ghost', href: HOME }, 'Menu'))));

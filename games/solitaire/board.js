@@ -397,11 +397,12 @@ export function mountBoard(el, query) {
       controls.hidden = true;
       const seconds = Math.round(acc / 1000);
       stats.recordWin({ s: seconds, m: mode, d: opts.draw, moves: s.moves });
-      race.finish('solitaire', seconds);
+      const raceInfo = race.finish('solitaire', seconds);
       stage.append(h('div', { class: 'win card' },
         h('h2', {}, 'Baba would be proud'),
         h('p', { class: 'win-time' }, fmtTime(seconds)),
         h('p', { class: 'muted' }, `${s.moves} moves`),
+        raceInfo,
         h('div', { class: 'row-btns' },
           h('a', { class: 'btn big', href: nextHref() }, 'Next deal'),
           h('a', { class: 'btn big ghost', href: HOME }, 'Menu'))));

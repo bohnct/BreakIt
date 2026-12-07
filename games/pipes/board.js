@@ -278,10 +278,11 @@ export function mountBoard(el, query) {
       svg.classList.add('won');
       const seconds = Math.round(acc / 1000);
       stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, n });
-      race.finish('pipes', seconds);
+      const raceInfo = race.finish('pipes', seconds);
       setTimeout(() => stage.append(h('div', { class: 'win card' },
         h('h2', {}, 'Garden watered'),
         h('p', { class: 'win-time' }, fmtTime(seconds)),
+        raceInfo,
         h('div', { class: 'row-btns' },
           h('a', { class: 'btn big', href: nextHref() }, 'Next level'),
           h('a', { class: 'btn big ghost', href: HOME }, 'Menu')))), 900);

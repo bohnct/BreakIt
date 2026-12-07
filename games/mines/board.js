@@ -176,11 +176,12 @@ export function mountBoard(el, query) {
     render();
     const seconds = Math.round(acc / 1000);
     stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, z: opts.size, x: mistakes });
-    race.finish('mines', seconds);
+    const raceInfo = race.finish('mines', seconds);
     setTimeout(() => stage.append(h('div', { class: 'win card' },
       h('h2', {}, 'Cleared'),
       h('p', { class: 'win-time' }, fmtTime(seconds)),
       mistakes ? h('p', { class: 'muted' }, mistakes === 1 ? '1 slip taken back' : `${mistakes} slips taken back`) : null,
+      raceInfo,
       h('div', { class: 'row-btns' },
         h('a', { class: 'btn big', href: nextHref() }, 'Next level'),
         h('a', { class: 'btn big ghost', href: HOME }, 'Menu')))), 500);
