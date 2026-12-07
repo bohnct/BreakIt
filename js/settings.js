@@ -7,7 +7,7 @@ import { settingsCard } from './race.js';
 
 const STEPS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 
-export const APP_VERSION = '1.28.0';
+export const APP_VERSION = '1.29.0';
 
 export function renderSettings(el) {
   const s = playtimer.getSettings();

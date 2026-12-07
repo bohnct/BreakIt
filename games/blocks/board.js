@@ -2,6 +2,7 @@ import { h, header, fmtTime, viewWidth, viewHeight, zoom } from '../../js/ui.js'
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import { VIVID } from '../../js/colours.js';
 import * as race from '../../js/race.js';
 import { generateLevel, range, solved, stateKey, DIFFICULTIES } from './engine.js';
 import { stats } from './stats.js';
@@ -13,8 +14,8 @@ export const SIZES = [6, 7, 8];
 // Random levels: 6×6, with a 7×7 now and then on Hard. 8×8 is a custom choice only.
 const RANDOM_SIZES = { easy: [6], medium: [6], hard: [6, 6, 6, 7] };
 // Your car is red; everything else takes the rest of the palette.
-const YOURS = '#f94144';
-const COLOURS = ['#f8961e', '#f9c74f', '#90be6d', '#43aa8b', '#577590']; // no orange: too close to red
+const [YOURS, YELLOW, , PURPLE, SKY, , BLUE, GREEN] = VIVID;
+const COLOURS = [YELLOW, GREEN, BLUE, PURPLE, SKY]; // nothing reddish, so your red car stands out
 
 export const getSavedGame = () => load(SAVE_KEY, null);
 export const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');

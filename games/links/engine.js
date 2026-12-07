@@ -1,3 +1,4 @@
+import { VIVID } from '../../js/colours.js';
 ﻿// Rules and levels for Colour Links.
 //
 // An n×n board holds pairs of coloured dots. Join each pair with a path of squares that moves up,
@@ -14,7 +15,7 @@ export const DIFFICULTIES = ['easy', 'medium', 'hard'];
 // 10×10 was tried: with only nine colours it almost never pins down to one answer.
 export const SIZES = [5, 6, 7, 8, 9];
 // Colours told apart at a glance, most different first. A board never has more pairs than this.
-export const COLOURS = ['#f94144', '#43aa8b', '#f9c74f', '#577590', '#90be6d', '#f3722c', '#f8961e', '#4d908e', '#277da1'];
+export const COLOURS = VIVID.slice(0, 9);
 
 const rand = k => Math.floor(Math.random() * k);
 const shuffle = a => {

@@ -1,15 +1,19 @@
 // Small still scenes of each game, shown at the top of its menu. Drawn in the games' own
 // colours; outlines use currentColor so they follow the Night/Day theme.
 import { h } from './ui.js';
+import { VIVID } from './colours.js';
 
-const P = { red: '#f94144', orange: '#f3722c', amber: '#f8961e', yellow: '#f9c74f', green: '#90be6d', teal: '#43aa8b', blue: '#577590' };
+const [red, yellow, teal, purple, sky, orange, blue, green, pink] = VIVID;
+const P = { red, yellow, teal, purple, sky, orange, blue, green, pink };
+// Babas Game's suits keep their own two colours (see css/app.css).
+const SUITS = { red: '#f94144', blue: '#577590' };
 
 const panIcon = (x, y, s) =>
   `<g transform="translate(${x} ${y}) scale(${s / 24})"><circle cx="9.5" cy="14" r="7" fill="#000"/><path d="M14.8 8.7 21 2.5" stroke="#000" stroke-width="2.8" stroke-linecap="round"/></g>`;
 
 function pans() {
   const map = ['01122', '01332', '44332', '55366', '55566'];
-  const cols = [P.red, P.amber, P.yellow, P.green, P.teal, P.blue, P.orange];
+  const cols = [P.red, P.purple, P.yellow, P.green, P.teal, P.blue, P.orange];
   const size = 12, gap = 1.6, x0 = 50, y0 = 4;
   let out = `<rect x="${x0 - 3}" y="${y0 - 3}" width="${5 * (size + gap) + 4.4}" height="${5 * (size + gap) + 4.4}" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
   map.forEach((row, r) => [...row].forEach((g, c) => {
@@ -39,12 +43,12 @@ function blocks() {
     ${veh(x0 + 5 * u, y0 + u, u, 2 * u, P.yellow)}
     ${veh(x0 + 2 * u, y0, 3 * u, u, P.green)}
     ${veh(x0, y0 + 3 * u, u, 2 * u, P.teal)}
-    ${veh(x0 + 1 * u, y0 + 4 * u, 3 * u, u, P.amber)}
+    ${veh(x0 + 1 * u, y0 + 4 * u, 3 * u, u, P.purple)}
     ${veh(x0 + 4 * u, y0 + 3 * u, u, 3 * u, P.yellow)}
     ${veh(x0 + 2 * u, y0 + u, u, 2 * u, P.green)}
     ${veh(x0, y0 + u, 2 * u, u, P.blue)}
     ${veh(x0, y0 + 5 * u, 2 * u, u, P.green)}
-    ${veh(x0 + 5 * u, y0 + 4 * u, u, 2 * u, P.blue)}`;
+    ${veh(x0 + 5 * u, y0 + 4 * u, u, 2 * u, P.sky)}`;
 }
 
 function mahjong() {
@@ -58,8 +62,8 @@ function mahjong() {
   };
   const tile = (x, y, s, c, sel = false) => `<g transform="translate(${x} ${y})"><rect x="-9" y="-11.5" width="18" height="23" rx="3.5" fill="#efe9dc" stroke="${sel ? 'currentColor' : 'none'}" stroke-width="1.6"/><rect x="-9" y="-11.5" width="18" height="23" rx="3.5" fill="none" stroke="#9c9481" stroke-width=".6"/>${sym[s](c)}</g>`;
   return [
-    tile(44, 44, 'dot', P.red), tile(64, 44, 'square', P.blue), tile(84, 44, 'ring', P.teal), tile(104, 44, 'diamond', P.amber), tile(124, 44, 'dot', P.green),
-    tile(61, 39, 'diamond', P.amber), tile(81, 39, 'square', P.red), tile(101, 39, 'ring', P.teal),
+    tile(44, 44, 'dot', P.red), tile(64, 44, 'square', P.sky), tile(84, 44, 'ring', P.teal), tile(104, 44, 'diamond', P.purple), tile(124, 44, 'dot', P.yellow),
+    tile(61, 39, 'diamond', P.purple), tile(81, 39, 'square', P.red), tile(101, 39, 'ring', P.teal),
     tile(78, 34, 'dot', P.red, true),
   ].join('');
 }
@@ -67,7 +71,7 @@ function mahjong() {
 function links() {
   // A small finished board: every pair joined, every square covered.
   const u = 12.4, x0 = 49, y0 = 3, at = k => k * u + u / 2;
-  const cs = ['#f94144', '#43aa8b', '#f9c74f', '#577590', '#90be6d', '#f3722c'];
+  const cs = VIVID.slice(0, 6);
   const routes = [[[0, 0], [0, 4]], [[1, 0], [4, 0]], [[1, 1], [1, 4]], [[2, 1], [2, 4], [4, 4]], [[3, 1], [3, 3]], [[4, 1], [4, 3]]];
   let out = '';
   for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) out += `<rect x="${x0 + c * u + 0.6}" y="${y0 + r * u + 0.6}" width="${u - 1.2}" height="${u - 1.2}" rx="2.4" fill="var(--tile)"/>`;
@@ -79,7 +83,7 @@ function links() {
 }
 
 // Card colours match the card games: red suits red, black suits blue.
-const SUIT_FILL = { '♠': P.blue, '♥': P.red, '♦': P.red, '♣': P.blue };
+const SUIT_FILL = { '♠': SUITS.blue, '♥': SUITS.red, '♦': SUITS.red, '♣': SUITS.blue };
 const card = (x, y, rot, [r, s]) =>
   `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-13" y="-18" width="26" height="36" rx="3.5" fill="${SUIT_FILL[s]}"/><text x="-9.5" y="-8" font-size="8" font-weight="700" fill="#000">${r}</text><text x="0" y="8" font-size="13" text-anchor="middle" fill="#000">${s}︎</text></g>`;
 const back = (x, y, rot) =>
@@ -104,9 +108,9 @@ function loop() {
   };
   return `<path d="${path}" fill="none" stroke="var(--tile)" stroke-width="8" stroke-linejoin="round"/>
     <path d="${path}" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1" stroke-linejoin="round"/>
-    ${cube(80, 20, P.red)}${cube(110, 36, P.blue)}
-    ${truck(64, 0, true, [P.blue, P.yellow, P.red])}${truck(116, 26, true, [P.yellow, P.yellow])}
-    ${truck(32, 24, true, [P.red, P.blue].reverse())}${truck(60, 46, false, [P.yellow, P.red])}`;
+    ${cube(80, 20, P.red)}${cube(110, 36, P.sky)}
+    ${truck(64, 0, true, [P.sky, P.yellow, P.red])}${truck(116, 26, true, [P.yellow, P.yellow])}
+    ${truck(32, 24, true, [P.red, P.sky].reverse())}${truck(60, 46, false, [P.yellow, P.red])}`;
 }
 
 function balance() {
