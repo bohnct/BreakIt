@@ -25,9 +25,12 @@ const randomCode = (n, abc) => Array.from({ length: n }, () => abc[Math.floor(Ma
 let status = 'off'; // off | hosting | joining | on
 let code = '', me = '', friend = null, isHost = false, myPick = false;
 let since = 0, lastId = null; // where to pick up the message stream
+let seen = []; // recent message ids: a reconnect can send some again, so skip repeats
 let pending = null; // a level the friend picked, waiting for you to tap Play
+let tally = { me: 0, them: 0 }; // races won this session
 // Only in memory:
-let race = null;    // the latest race: { id, game, mine, theirs, out }
+let race = null;    // the latest race: { id, game, mine, theirs, counted }; a time is seconds or 'out'
+let card = null;    // its part of the win card, while on screen
 let playing = false; // its level is on screen now
 let es = null, retry = 0, attempt = 0;
 const parts = {};
@@ -37,7 +40,7 @@ export const getStatus = () => ({ status, code, myPick });
 // fn is dropped once it returns false, so a screen can unsubscribe when it's gone.
 export function onChange(fn) { listeners.add(fn); }
 function changed() {
-  save(KEY, status === 'hosting' || status === 'on' ? { status, code, me, friend, isHost, myPick, since, lastId, pending } : null);
+  save(KEY, status === 'hosting' || status === 'on' ? { status, code, me, friend, isHost, myPick, since, lastId, seen, pending, tally } : null);
   listeners.forEach(fn => { if (fn() === false) listeners.delete(fn); });
 }
 
@@ -60,7 +63,8 @@ function listen() {
   es.onmessage = e => {
     let m, msg;
     try { m = JSON.parse(e.data); msg = JSON.parse(m.message); } catch { return; }
-    if (m.event !== 'message') return;
+    if (m.event !== 'message' || seen.includes(m.id)) return;
+    seen = [...seen.slice(-199), m.id];
     lastId = m.id;
     handle(msg);
     changed();
@@ -123,6 +127,7 @@ function begin(asHost, c) {
   me = randomCode(10, 'abcdefghijkmnpqrstuvwxyz23456789');
   since = Math.floor(Date.now() / 1000) - 30; // a little slack for a phone clock that runs fast
   status = asHost ? 'hosting' : 'joining';
+  tally = { me: 0, them: 0 };
   changed();
   listen();
 }
@@ -144,7 +149,8 @@ export function disconnect(quiet) {
   if (status === 'on') post({ t: 'bye', to: friend });
   es?.close();
   clearTimeout(retry);
-  es = friend = pending = race = lastId = null;
+  es = friend = pending = race = card = lastId = null;
+  seen = [];
   playing = false;
   attempt++;
   status = 'off';
@@ -162,12 +168,9 @@ function receive(msg) {
     pending = msg;
     myPick = true; // they picked, so the next one is yours
     invite();
-  } else if (msg.t === 'done' && race?.id === msg.id) {
-    race.theirs = msg.s;
-    showResult();
-  } else if (msg.t === 'out' && race?.id === msg.id) {
-    race.out = true;
-    showResult();
+  } else if ((msg.t === 'done' || msg.t === 'out') && race?.id === msg.id) {
+    race.theirs = msg.t === 'out' ? 'out' : msg.s;
+    update();
   }
 }
 
@@ -193,21 +196,25 @@ export function share(game, snapshot) {
   toast('Sent to your friend. Race!');
 }
 
+// On a win: returns the race part of the win card (or null if this level isn't a race).
 export function finish(game, seconds) {
-  if (!playing || race.game !== game || race.mine != null) return;
+  if (!playing || race.game !== game || race.mine != null) return null;
   race.mine = seconds;
   send({ t: 'done', id: race.id, s: seconds });
-  showResult();
+  card = h('div', { class: 'race-result' });
+  update();
+  return card;
 }
 
 // Called on every screen change: leaving a race level unfinished means giving up on it.
 export function leave() {
   if (playing && race.mine == null) {
+    race.mine = 'out';
     send({ t: 'out', id: race.id });
-    race = null; // given up: nothing more to show for it
-    showBanner(null);
+    update();
   }
   playing = false;
+  card = null;
 }
 
 function invite() {
@@ -215,21 +222,45 @@ function invite() {
     h('a', { class: 'btn small', href: `#/game/${pending.game}/play?race=${pending.id}` }, 'Play'));
 }
 
-function showResult() {
-  const { mine, theirs, out } = race;
-  if (mine == null) {
-    if (out) toast('Your friend gave up on this one.', 3000);
-    else toast(`Your friend finished in ${fmtTime(theirs)}`, 3000);
-    return;
+// 'me', 'them', 'tie' or 'none' once both sides are in; null before.
+function winner() {
+  const { mine, theirs } = race;
+  if (mine == null || theirs == null) return null;
+  if (mine === 'out') return theirs === 'out' ? 'none' : 'them';
+  if (theirs === 'out') return 'me';
+  return mine < theirs ? 'me' : mine > theirs ? 'them' : 'tie';
+}
+const VERDICT = { me: 'You win!', them: 'Your friend wins', tie: 'A tie!', none: 'No winner' };
+const score = () => `Session: you ${tally.me} · friend ${tally.them}`;
+
+function update() {
+  const w = winner();
+  if (w && !race.counted) {
+    race.counted = true;
+    if (w === 'me') tally.me++;
+    if (w === 'them') tally.them++;
+    changed();
   }
-  const next = myPick ? 'Your pick next.' : 'Your friend picks next.';
-  if (out) return showBanner(`Your friend gave up. You win! ${next}`);
-  if (theirs == null) return showBanner(`You: ${fmtTime(mine)}. Waiting for your friend…`);
-  const verdict = mine < theirs ? 'You win!' : mine > theirs ? 'Your friend wins.' : 'A tie!';
-  showBanner(`You ${fmtTime(mine)} · Friend ${fmtTime(theirs)}. ${verdict} ${next}`);
+  if (card) return drawCard(w);
+  // Not on the win card: short notices only.
+  const { mine, theirs } = race;
+  if (mine == null) toast(theirs === 'out' ? 'Your friend gave up on this one.' : `Your friend finished in ${fmtTime(theirs)}`, 3000);
+  else if (w && mine !== 'out') toast(`${VERDICT[w]} ${score()}`, 4000);
+  else if (w && theirs !== 'out') toast(`Your friend finished in ${fmtTime(theirs)}. ${score()}`, 4000);
 }
 
-// A slim bar along the bottom for invites and results. Pass null to hide it.
+function drawCard(w) {
+  const time = t => (t === 'out' ? 'gave up' : t == null ? 'still playing…' : fmtTime(t));
+  const row = (who, t, won) => h('div', { class: 'race-row' + (won ? ' won' : '') }, h('span', {}, who), h('span', {}, time(t)));
+  card.replaceChildren(
+    h('p', { class: 'race-verdict' }, w ? VERDICT[w] : 'Waiting for your friend…'),
+    row('You', race.mine, w === 'me'),
+    row('Friend', race.theirs, w === 'them'),
+    h('p', { class: 'muted race-score' }, score()),
+    h('p', { class: 'muted' }, myPick ? 'Your pick next.' : 'Your friend picks next.'));
+}
+
+// A slim bar along the bottom for invites. Pass null to hide it.
 function showBanner(text, action) {
   let el = document.getElementById('race');
   if (!text) return el?.remove();
@@ -246,7 +277,7 @@ export function homeLine() {
     if (!el.isConnected && el.dataset.drawn) return false;
     el.dataset.drawn = '1';
     el.hidden = status !== 'on';
-    el.textContent = `Racing a friend · ${myPick ? 'your pick' : 'their pick'}`;
+    el.textContent = `Racing a friend · ${myPick ? 'your pick' : 'their pick'} · you ${tally.me}, friend ${tally.them}`;
   };
   draw();
   onChange(draw);
@@ -292,6 +323,8 @@ export function settingsCard() {
 const kept = load(KEY, null);
 if (kept) {
   ({ status, code, me, friend, isHost, myPick, since, lastId, pending } = kept);
+  seen = kept.seen || [];
+  tally = kept.tally || tally;
   listen();
   if (pending) invite();
 }

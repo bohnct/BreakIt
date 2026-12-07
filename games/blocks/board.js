@@ -244,11 +244,12 @@ export function mountBoard(el, query) {
       els[0].style.transform = `translate(calc(var(--cell) * ${n + 1}), calc(var(--cell) * ${exitAt}))`;
       const seconds = Math.round(acc / 1000);
       stats.recordWin({ s: seconds, m: mode, n, d: level.difficulty, mv: moves, best: level.best });
-      race.finish('blocks', seconds);
+      const raceInfo = race.finish('blocks', seconds);
       setTimeout(() => stage.append(h('div', { class: 'win card' },
         h('h2', {}, 'Free at last'),
         h('p', { class: 'win-time' }, fmtTime(seconds)),
         h('p', { class: 'muted' }, moves === level.best ? `${moves} moves, the fewest possible` : `${moves} moves · fewest possible ${level.best}`),
+        raceInfo,
         h('div', { class: 'row-btns' },
           h('a', { class: 'btn big', href: nextHref() }, 'Next level'),
           h('a', { class: 'btn big ghost', href: HOME }, 'Menu')))), 450);

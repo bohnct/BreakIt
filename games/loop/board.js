@@ -389,11 +389,12 @@ export function mountBoard(el, query) {
       const seconds = Math.round(acc / 1000);
       if (s.result === 'win') {
         stats.recordWin({ s: seconds, m: mode, d: opts.difficulty, taps: s.taps });
-        race.finish('loop', seconds);
+        const raceInfo = race.finish('loop', seconds);
         stage.append(h('div', { class: 'win card' },
           h('h2', {}, 'All sorted'),
           h('p', { class: 'win-time' }, fmtTime(seconds)),
           h('p', { class: 'muted' }, `${s.taps} taps`),
+          raceInfo,
           h('div', { class: 'row-btns' },
             h('a', { class: 'btn big', href: nextHref() }, 'Next level'),
             h('a', { class: 'btn big ghost', href: HOME }, 'Menu'))));
