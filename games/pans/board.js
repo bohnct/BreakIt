@@ -2,6 +2,7 @@ import { h, header, fmtTime } from '../../js/ui.js';
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
+import { VIVID } from '../../js/colours.js';
 import * as race from '../../js/race.js';
 import { generate, DIFFICULTIES } from './generator.js';
 import { recordStart, recordWin } from './stats.js';
@@ -14,8 +15,8 @@ export const getSavedGame = () => load(SAVE_KEY, null);
 const EMPTY = 0, CROSS = 1, PAN = 2;
 // coolors.co/palette/f94144-f3722c-f8961e-f9c74f-90be6d-43aa8b-577590,
 // topped up from the same palette's 10-colour version for grids above 7×7.
-const PALETTE = ['#f94144', '#f3722c', '#f8961e', '#f9c74f', '#90be6d', '#43aa8b', '#577590'];
-const EXTRA = ['#f9844a', '#4d908e', '#277da1'];
+const PALETTE = VIVID.slice(0, 7);
+const EXTRA = VIVID.slice(7);
 
 const PAN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="14" r="7" fill="currentColor"/><circle cx="9.5" cy="14" r="4.6" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/><path d="M14.8 8.7 21 2.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
 const CROSS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';

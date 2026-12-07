@@ -1,3 +1,4 @@
+import { VIVID } from '../../js/colours.js';
 // Rules and levels for the balance game.
 //
 // A scale has six spots, three each side of the pivot at distances 1, 2 and 3. Each spot holds
@@ -21,7 +22,7 @@ export const SHAPES = {
   3: [['#', '#', '#'], ['#.', '##'], ['.#', '##']],
   4: [['#', '#', '#', '#'], ['##', '##'], ['#.', '#.', '##'], ['.#', '.#', '##'], ['#.', '##', '#.'], ['#.', '##', '.#'], ['.#', '##', '#.']],
 };
-const COLOURS = ['#f94144', '#f3722c', '#f8961e', '#f9c74f', '#90be6d', '#43aa8b', '#577590'];
+const COLOURS = VIVID.slice(0, 7);
 
 const rand = k => Math.floor(Math.random() * k);
 const pick = a => a[rand(a.length)];
