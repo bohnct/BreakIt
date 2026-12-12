@@ -1,5 +1,5 @@
 // Offline cache. Add new files to FILES; bump VERSION to drop old caches.
-const VERSION = 'v55';
+const VERSION = 'v56';
 const CACHE = `breakit-${VERSION}`;
 const FILES = [
   './',
