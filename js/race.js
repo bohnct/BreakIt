@@ -155,7 +155,7 @@ export function disconnect(quiet) {
   attempt++;
   status = 'off';
   if (!quiet) toast('Disconnected');
-  showBanner(null);
+  closeInvite();
   changed();
 }
 
@@ -180,7 +180,7 @@ export function take(game, query) {
   playing = true;
   const level = pending.level;
   pending = null;
-  showBanner(null);
+  closeInvite();
   changed();
   return level;
 }
@@ -196,10 +196,12 @@ export function share(game, snapshot) {
   toast('Sent to your friend. Race!');
 }
 
-// On a win: returns the race part of the win card (or null if this level isn't a race).
-export function finish(game, seconds) {
+// On a win: returns the race part of the win card, with its own buttons in place of the game's
+// (or null if this level isn't a race). next is the link for another level of the same game.
+export function finish(game, seconds, next) {
   if (!playing || race.game !== game || race.mine != null) return null;
   race.mine = seconds;
+  race.next = next;
   send({ t: 'done', id: race.id, s: seconds });
   card = h('div', { class: 'race-result' });
   update();
@@ -217,10 +219,24 @@ export function leave() {
   card = null;
 }
 
+const playHref = () => `#/game/${pending.game}/play?race=${pending.id}`;
+
+// The friend's pick pops up in the middle of the screen. "Not now" keeps it on the home screen.
 function invite() {
-  showBanner(`Your friend picked ${describe(pending.game, pending.level)}`,
-    h('a', { class: 'btn small', href: `#/game/${pending.game}/play?race=${pending.id}` }, 'Play'));
+  closeInvite();
+  if (card) drawCard(winner()); // a win card on screen swaps its waiting note for Play
+  const close = () => closeInvite();
+  document.body.append(h('div', { id: 'race-invite', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'race-invite-title' },
+    h('div', { class: 'card' },
+      h('h2', { id: 'race-invite-title' }, 'Your friend picked'),
+      h('p', { class: 'race-pick' }, describe(pending.game, pending.level)),
+      h('p', { class: 'muted' }, 'Same level for both of you. Fastest time wins.'),
+      h('div', { class: 'row-btns' },
+        h('a', { class: 'btn big', href: playHref(), onclick: close }, 'Play'),
+        h('button', { class: 'btn big ghost', onclick: close }, 'Not now')))));
+  changed();
 }
+function closeInvite() { document.getElementById('race-invite')?.remove(); }
 
 // 'me', 'them', 'tie' or 'none' once both sides are in; null before.
 function winner() {
@@ -252,20 +268,20 @@ function update() {
 function drawCard(w) {
   const time = t => (t === 'out' ? 'gave up' : t == null ? 'still playing…' : fmtTime(t));
   const row = (who, t, won) => h('div', { class: 'race-row' + (won ? ' won' : '') }, h('span', {}, who), h('span', {}, time(t)));
+  const menu = label => h('a', { class: 'btn big ghost', href: '#/' }, label);
+  // Only the player whose pick it is can start the next race. A friend's pick waiting comes
+  // first: receiving it also makes the pick after it yours.
+  const actions = pending
+    ? [h('a', { class: 'btn big', href: playHref() }, 'Play your friend’s pick'), menu('Menu')]
+    : myPick
+      ? [h('a', { class: 'btn big', href: race.next }, 'Pick the next level'), menu('Choose another game')]
+      : [h('p', { class: 'muted race-wait' }, 'Waiting for your friend to pick the next level…'), menu('Menu')];
   card.replaceChildren(
     h('p', { class: 'race-verdict' }, w ? VERDICT[w] : 'Waiting for your friend…'),
     row('You', race.mine, w === 'me'),
     row('Friend', race.theirs, w === 'them'),
     h('p', { class: 'muted race-score' }, score()),
-    h('p', { class: 'muted' }, myPick ? 'Your pick next.' : 'Your friend picks next.'));
-}
-
-// A slim bar along the bottom for invites. Pass null to hide it.
-function showBanner(text, action) {
-  let el = document.getElementById('race');
-  if (!text) return el?.remove();
-  if (!el) document.body.append(el = h('div', { id: 'race', role: 'status' }));
-  el.replaceChildren(...[h('span', {}, text), action, h('button', { class: 'race-x', 'aria-label': 'Close', onclick: () => el.remove() }, '✕')].filter(Boolean));
+    h('div', { class: 'row-btns' }, actions));
 }
 
 // --- Screens ---
@@ -277,7 +293,8 @@ export function homeLine() {
     if (!el.isConnected && el.dataset.drawn) return false;
     el.dataset.drawn = '1';
     el.hidden = status !== 'on';
-    el.textContent = `Racing a friend · ${myPick ? 'your pick' : 'their pick'} · you ${tally.me}, friend ${tally.them}`;
+    el.replaceChildren(`Racing a friend · ${myPick ? 'your pick' : 'their pick'} · you ${tally.me}, friend ${tally.them}`);
+    if (pending) el.append(h('br'), h('a', { class: 'btn race-play', href: playHref() }, `Play ${describe(pending.game, pending.level)}`));
   };
   draw();
   onChange(draw);

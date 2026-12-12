@@ -524,22 +524,26 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* Race a friend: a slim bar along the bottom for invites and results, above any win card. */
-#race {
-  position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: max-content; max-width: calc(var(--vw, 100vw) - 24px);
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 8px 8px 16px;
-  background: var(--bg); color: var(--fg);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  font-size: 14px;
-  z-index: 60;
+/* Race a friend: the friend's pick pops up in the middle of the screen, over everything. */
+#race-invite {
+  position: fixed; inset: 0; z-index: 70;
+  display: grid; place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, .6);
 }
+#race-invite .card {
+  width: min(100%, 360px); margin: 0;
+  background: var(--bg); border-color: var(--fg); text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+  animation: pop .25s ease-out;
+}
+.race-pick { font-size: 22px; font-weight: 600; margin: 4px 0 8px; text-wrap: balance; }
+.race-play { margin-top: 10px; }
+.race-wait { margin: 12px 0 0; }
 /* The race part of a win card: verdict, both times, session score. */
 .race-result { border-top: 1px solid var(--line); margin: 4px 0 4px; padding-top: 12px; }
 .race-result p { margin: 4px 0; }
+.race-result .row-btns { margin-top: 12px; }
 .race-verdict { font-size: 22px; font-weight: 600; }
 .race-row {
   display: flex; justify-content: space-between;
@@ -549,9 +553,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 }
 .race-row.won { border-color: var(--fg); font-weight: 600; }
 .race-score { color: var(--fg); }
-/* Toasts rise above the bar while it's showing. */
-body:has(#race) #toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
-.race-x { background: none; border: 0; color: var(--muted); font: inherit; padding: 6px 8px; cursor: pointer; }
 .race-line { margin-top: 16px; }
 .race-big { font-size: 40px; font-weight: 600; letter-spacing: .2em; text-align: center; margin: 8px 0; font-variant-numeric: tabular-nums; }
 .race-code {
