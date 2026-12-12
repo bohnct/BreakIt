@@ -43,6 +43,9 @@ body { min-height: 100vh; min-height: 100dvh; }
 /* Nothing may stick out sideways: Android Chrome zooms the whole app out to fit anything wider
    than the screen (iPhones don't), which makes every page look tiny. */
 html { overflow-x: hidden; }
+/* Scroll only: no pinch or double-tap zoom (see the viewport script in index.html). Elements
+   inside can narrow this further (touch-action: none on game boards), never widen it. */
+html { touch-action: pan-x pan-y; }
 #app { max-width: min(560px, 100%); }
 
 #app {

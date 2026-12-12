@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark light">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,12 +17,16 @@
   <script>
     // Android Chrome's "Desktop site" mode lays pages out about 980px wide whatever the viewport
     // tag says, which shrinks the whole app to a strip in the middle of the screen. Spot it (a
-    // touch screen whose page is far wider than the screen) and zoom the page back up to fit.
+    // touch screen whose page is 900px or more and far wider than the screen) and zoom the page
+    // back up to fit. The screen's width is taken for the way the phone is held, because iPhones
+    // report it as if upright even when sideways; and the 900px floor leaves alone pages made
+    // wider by Chrome's own page zoom setting (at 75%, a phone page is only about 550px).
     // --vw/--vh give the stylesheet the real screen size while zoomed.
     (function () {
       var d = document.documentElement;
       function fit() {
-        var z = navigator.maxTouchPoints > 0 && screen.width > 0 && innerWidth > screen.width * 1.3 ? innerWidth / screen.width : 1;
+        var sw = innerWidth > innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+        var z = navigator.maxTouchPoints > 0 && sw > 0 && innerWidth >= 900 && innerWidth > sw * 1.3 ? innerWidth / sw : 1;
         d.style.zoom = z > 1 ? String(z) : '';
         if (z > 1) {
           d.dataset.zoomed = '1';
@@ -35,6 +39,28 @@
         }
       }
       try { fit(); addEventListener('resize', fit); } catch (e) {}
+    })();
+    // No zooming in. The viewport tag forbids it, but iPhones ignore that for pinching, and some
+    // Android settings ("Force enable zoom", Samsung Internet's zoom option) override it. So:
+    // cancel Safari's pinch gestures and any two-finger move (no game uses two fingers),
+    // touch-action in app.css stops pinch and double-tap zoom in other browsers, and if a zoom
+    // gets through anyway, re-set the viewport tag once the fingers lift, which snaps it back.
+    (function () {
+      try {
+        var stop = function (e) { e.preventDefault(); };
+        ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, stop, { passive: false }); });
+        document.addEventListener('touchmove', function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+        var vv = window.visualViewport;
+        if (vv) {
+          var meta = document.querySelector('meta[name=viewport]'), tag = meta.getAttribute('content'), timer;
+          vv.addEventListener('resize', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+              if (vv.scale > 1.01) { meta.setAttribute('content', tag + ', width=device-width'); meta.setAttribute('content', tag); }
+            }, 300);
+          });
+        }
+      } catch (e) {}
     })();
     try {
       if (JSON.parse(localStorage.getItem('app.settings') || '{}').theme === 'day') document.documentElement.dataset.theme = 'day';
