@@ -74,6 +74,22 @@ async function route() {
   current = mod.mount(app, parts.slice(2), query) || null;
 }
 
+// Every end-of-game card gets a small corner button that tucks it away, so the finished board
+// can be studied; tapping it again brings the card back. It floats, so the card's layout is
+// unchanged. (Added here once rather than in each game: any .win.card gets it.)
+function addPeek(card) {
+  card.dataset.peek = '';
+  const btn = h('button', { class: 'peek', 'aria-expanded': 'true' }, 'See board');
+  btn.addEventListener('click', () => {
+    const tucked = card.classList.toggle('peeking');
+    btn.textContent = tucked ? 'Show result' : 'See board';
+    btn.setAttribute('aria-expanded', String(!tucked));
+  });
+  card.prepend(btn);
+}
+new MutationObserver(() => app.querySelectorAll('.win.card:not([data-peek])').forEach(addPeek))
+  .observe(app, { childList: true, subtree: true });
+
 playtimer.onExpire(() => {
   current?.unmount?.('expired');
   current = null;

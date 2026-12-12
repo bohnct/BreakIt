@@ -93,6 +93,8 @@ The garden is tiled with pipe pieces: ends, straights, bends and tees. Water flo
 
 An unfinished game saves itself whenever you leave it: the back arrow, switching apps, or closing the app. That game's page then shows a Continue button. Starting a new game replaces the saved one.
 
+When you finish a level, the card that pops up has a small **See board** button in its corner: it tucks the card away to a **Show result** button so you can study the finished board, and tapping that brings the card back.
+
 No game has a countdown timer. Each one shows how long you've been playing, which feeds your stats.
 
 **Race a friend** (added 2026-12-05): two phones play the same level and compare times.

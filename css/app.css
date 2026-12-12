@@ -254,6 +254,16 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 }
 @keyframes pop { from { opacity: 0; } }
 .win h2 { color: var(--fg); }
+/* "See board": a small corner button that tucks the card away to show the finished board. */
+.peek {
+  position: absolute; top: 6px; right: 6px;
+  background: none; border: 0; border-radius: 8px;
+  padding: 6px 8px; min-height: 32px;
+  color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
+}
+.win.peeking { width: auto; padding: 0; }
+.win.peeking > :not(.peek) { display: none !important; }
+.win.peeking .peek { position: static; color: var(--fg); padding: 8px 14px; }
 .win-time { font-size: 44px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
 .row-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 
