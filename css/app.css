@@ -8,6 +8,9 @@
   --tile: #161616;
   --radius: 12px;
   --gutter: 16px;
+  /* Extra space below the status bar: newer iPhones blur a strip a little taller than the
+     safe area, which covered the top of the title bar. Raise it if the blur grows. */
+  --top-gap: 12px;
   color-scheme: dark;
 }
 
@@ -45,7 +48,7 @@ html { overflow-x: hidden; }
 #app {
   max-width: 560px;
   margin: 0 auto;
-  padding: env(safe-area-inset-top) calc(var(--gutter) + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
+  padding: calc(env(safe-area-inset-top) + var(--top-gap)) calc(var(--gutter) + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
 }
 /* Babas Game spreads out in landscape. */
 #app.wide { max-width: min(1040px, 100%); }
@@ -55,7 +58,7 @@ html { overflow-x: hidden; }
   #app.wide .limit:empty { min-height: 0; }
   #app.wide .stage { gap: 8px; margin-top: 0; }
   #app.wide .sol-status { margin-bottom: -2px; }
-  #app.wide { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  #app.wide { padding-top: env(safe-area-inset-top); padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
 
 a { color: inherit; text-decoration: none; }
