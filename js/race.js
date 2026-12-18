@@ -1,9 +1,11 @@
 // Race a friend: two phones play the same level and compare times. Connect from Settings: one
 // phone hosts and shows a code, the other types it in. Picks alternate, host first.
 //
-// Messages go through ntfy.sh, a free public message server: no account, and no direct link
-// between the phones, which cell networks usually block. Each code is a topic there. ntfy.sh
-// keeps messages for 12 hours, so a phone that sleeps or reloads catches up where it left off.
+// Messages go through two free public MQTT servers at once (HiveMQ and EMQX): no account, no
+// daily limit, and no direct link between the phones, which cell networks usually block. Each
+// code is a topic there. Every message goes to both servers, so one being down doesn't matter;
+// each carries an id, so the copy that arrives second is skipped. The servers hold messages
+// while a phone sleeps, so it catches up on return (see mqtt.js).
 //
 // Each puzzle board makes three calls:
 //   race.take(id, query)     on mount: the friend's level (a save object), or null
@@ -13,26 +15,26 @@
 import { games } from './games.js';
 import { h, toast, fmtTime } from './ui.js';
 import { load, save } from './storage.js';
+import { connect } from './mqtt.js';
 
-const SERVER = 'https://ntfy.sh/';
-const PREFIX = 'breakit-race-v1-';
+const SERVERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const TOPIC = 'breakit-race-v1/';
 const KEY = 'race.link';
-const PART = 1800; // characters per message part; ntfy.sh turns bodies over 4 KB into files
+const PART = 16000; // characters per message part, well inside what the servers accept
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L or O to mix up with numbers
 const randomCode = (n, abc) => Array.from({ length: n }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
 
 // Kept in storage while hosting or connected, so a reload carries on.
 let status = 'off'; // off | hosting | joining | on
 let code = '', me = '', friend = null, isHost = false, myPick = false;
-let since = 0, lastId = null; // where to pick up the message stream
-let seen = []; // recent message ids: a reconnect can send some again, so skip repeats
+let seen = []; // recent message ids: each comes from both servers, and may come again
 let pending = null; // a level the friend picked, waiting for you to tap Play
 let tally = { me: 0, them: 0 }; // races won this session
 // Only in memory:
 let race = null;    // the latest race: { id, game, mine, theirs, counted }; a time is seconds or 'out'
 let card = null;    // its part of the win card, while on screen
 let playing = false; // its level is on screen now
-let es = null, retry = 0, attempt = 0;
+let links = [], attempt = 0, reached = false, warned = 0;
 const parts = {};
 const listeners = new Set();
 
@@ -40,7 +42,7 @@ export const getStatus = () => ({ status, code, myPick });
 // fn is dropped once it returns false, so a screen can unsubscribe when it's gone.
 export function onChange(fn) { listeners.add(fn); }
 function changed() {
-  save(KEY, status === 'hosting' || status === 'on' ? { status, code, me, friend, isHost, myPick, since, lastId, seen, pending, tally } : null);
+  save(KEY, status === 'hosting' || status === 'on' ? { status, code, me, friend, isHost, myPick, seen, pending, tally } : null);
   listeners.forEach(fn => { if (fn() === false) listeners.delete(fn); });
 }
 
@@ -53,42 +55,42 @@ function describe(game, snap) {
 
 // --- Connecting ---
 
-// Follow the code's topic. On a reconnect, ask for everything after the last message seen.
+// Follow the code's topic on every server.
 function listen() {
-  es?.close();
-  clearTimeout(retry);
-  if (status === 'off') return;
-  es = new EventSource(`${SERVER}${PREFIX}${code}/sse?since=${lastId || since}`);
-  es.onopen = () => { if (status === 'joining') post({ t: 'hello' }); };
-  es.onmessage = e => {
-    let m, msg;
-    try { m = JSON.parse(e.data); msg = JSON.parse(m.message); } catch { return; }
-    if (m.event !== 'message' || seen.includes(m.id)) return;
-    seen = [...seen.slice(-199), m.id];
-    lastId = m.id;
-    handle(msg);
-    changed();
-  };
-  es.onerror = () => { es.close(); retry = setTimeout(listen, 3000); };
+  links.forEach(l => l.close());
+  links = status === 'off' ? [] : SERVERS.map(url => connect(url, `breakit-${me}`, TOPIC + code, arrive, () => {
+    reached = true;
+    if (status === 'joining') post({ t: 'hello' });
+  }));
 }
-// Phones drop the stream while the app is in the background; pick it up again on return.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && status !== 'off') listen(); });
+function arrive(text) {
+  let msg;
+  try { msg = JSON.parse(text); } catch { return; }
+  if (!msg.mid || seen.includes(msg.mid)) return;
+  seen = [...seen.slice(-199), msg.mid];
+  handle(msg);
+  changed();
+}
+// Phones drop the connection while the app is in the background; connect again on return.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) links.forEach(l => l.reconnect()); });
 
-async function post(msg) {
+function post(msg) {
   const text = JSON.stringify({ ...msg, from: me });
   // Long messages (big levels) go in parts, put back together on arrival.
   const chunks = [];
   for (let i = 0; i < text.length; i += PART) chunks.push(text.slice(i, i + PART));
   const k = randomCode(6, LETTERS);
-  const bodies = chunks.length === 1 ? [text] : chunks.map((c, i) => JSON.stringify({ t: 'part', from: me, k, i, n: chunks.length, c }));
-  try {
-    for (const body of bodies) {
-      const res = await fetch(SERVER + PREFIX + code, { method: 'POST', body });
-      if (!res.ok) throw new Error(res.status);
-    }
-  } catch {
-    toast('Couldn\'t reach your friend. Check your signal.', 4000);
+  const bodies = chunks.length === 1 ? [{ ...msg, from: me }] : chunks.map((c, i) => ({ t: 'part', from: me, k, i, n: chunks.length, c }));
+  for (const body of bodies) {
+    const out = JSON.stringify({ ...body, mid: randomCode(12, LETTERS) });
+    links.forEach(l => l.send(out));
   }
+  // Queued until a server is reached; say so if that takes a while.
+  setTimeout(() => {
+    if (status === 'off' || links.some(l => l.up()) || Date.now() - warned < 30000) return;
+    warned = Date.now();
+    toast('Can\'t reach the race server. Check your signal.', 4000);
+  }, 10000);
 }
 
 function handle(m) {
@@ -125,7 +127,7 @@ function begin(asHost, c) {
   isHost = asHost;
   code = c;
   me = randomCode(10, 'abcdefghijkmnpqrstuvwxyz23456789');
-  since = Math.floor(Date.now() / 1000) - 30; // a little slack for a phone clock that runs fast
+  reached = false;
   status = asHost ? 'hosting' : 'joining';
   tally = { me: 0, them: 0 };
   changed();
@@ -137,7 +139,7 @@ export function host() { begin(true, randomCode(4, LETTERS)); }
 export function join(c) {
   begin(false, c.trim().toUpperCase());
   const mine = ++attempt;
-  setTimeout(() => { if (attempt === mine && status === 'joining') fail(`No one is hosting ${code} right now. Check the code.`); }, 20000);
+  setTimeout(() => { if (attempt === mine && status === 'joining') fail(reached ? `No one is hosting ${code} right now. Check the code.` : 'Couldn\'t reach the race server. Check your signal.'); }, 20000);
 }
 
 function fail(msg) {
@@ -147,9 +149,9 @@ function fail(msg) {
 
 export function disconnect(quiet) {
   if (status === 'on') post({ t: 'bye', to: friend });
-  es?.close();
-  clearTimeout(retry);
-  es = friend = pending = race = card = lastId = null;
+  links.forEach(l => l.close());
+  links = [];
+  friend = pending = race = card = null;
   seen = [];
   playing = false;
   attempt++;
@@ -339,7 +341,7 @@ export function settingsCard() {
 // Carry on after a reload (an app update, or the phone closing the app in the background).
 const kept = load(KEY, null);
 if (kept) {
-  ({ status, code, me, friend, isHost, myPick, since, lastId, pending } = kept);
+  ({ status, code, me, friend, isHost, myPick, pending } = kept);
   seen = kept.seen || [];
   tally = kept.tally || tally;
   listen();

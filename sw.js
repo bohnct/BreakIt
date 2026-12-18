@@ -1,5 +1,5 @@
 // Offline cache. Add new files to FILES; bump VERSION to drop old caches.
-const VERSION = 'v57';
+const VERSION = 'v59';
 const CACHE = `breakit-${VERSION}`;
 const FILES = [
   './',
@@ -17,6 +17,7 @@ const FILES = [
   'js/theme.js',
   'js/ui.js',
   'js/race.js',
+  'js/mqtt.js',
   'games/blocks/index.js',
   'games/blocks/board.js',
   'games/blocks/engine.js',
