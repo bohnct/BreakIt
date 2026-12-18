@@ -531,7 +531,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
   transform: translate(-50%, 20px);
   max-width: calc(var(--vw, 100vw) - 32px);
   padding: 12px 18px;
-  background: var(--fg); color: var(--bg);
+  background: var(--bg); color: var(--fg);
+  border: 1px solid var(--fg);
   border-radius: var(--radius);
   font-weight: 500;
   opacity: 0; pointer-events: none;
