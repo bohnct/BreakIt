@@ -12,6 +12,9 @@
 //   race.share(id, snapshot) when a new level starts: sent to the friend if it's your pick
 //   race.finish(id, seconds) on a win
 // The level travels as the game's own save object, so the friend's board simply resumes it.
+//
+// Head-to-head games (Sink the Fleet) use the same picks, with a level marked vs: true. Their
+// moves go through race.sendGame / race.onGame, and race.settle ends them with a winner.
 import { games } from './games.js';
 import { h, toast, fmtTime } from './ui.js';
 import { load, save } from './storage.js';
@@ -30,6 +33,7 @@ let code = '', me = '', friend = null, isHost = false, myPick = false;
 let seen = []; // recent message ids: each comes from both servers, and may come again
 let pending = null; // a level the friend picked, waiting for you to tap Play
 let tally = { me: 0, them: 0 }; // races won this session
+let inbox = []; // head-to-head moves that arrived with no game screen open to take them
 // Only in memory:
 let race = null;    // the latest race: { id, game, mine, theirs, counted }; a time is seconds or 'out'
 let card = null;    // its part of the win card, while on screen
@@ -42,7 +46,7 @@ export const getStatus = () => ({ status, code, myPick });
 // fn is dropped once it returns false, so a screen can unsubscribe when it's gone.
 export function onChange(fn) { listeners.add(fn); }
 function changed() {
-  save(KEY, status === 'hosting' || status === 'on' ? { status, code, me, friend, isHost, myPick, seen, pending, tally } : null);
+  save(KEY, status === 'hosting' || status === 'on' ? { status, code, me, friend, isHost, myPick, seen, pending, tally, inbox } : null);
   listeners.forEach(fn => { if (fn() === false) listeners.delete(fn); });
 }
 
@@ -152,6 +156,7 @@ export function disconnect(quiet) {
   links.forEach(l => l.close());
   links = [];
   friend = pending = race = card = null;
+  inbox = [];
   seen = [];
   playing = false;
   attempt++;
@@ -170,6 +175,10 @@ function receive(msg) {
     pending = msg;
     myPick = true; // they picked, so the next one is yours
     invite();
+  } else if (msg.t === 'game') {
+    inbox.push(msg);
+    if (gameFns.size) deliver();
+    else toast(`Your friend made a move in ${title(msg.game)}.`, 3000);
   } else if ((msg.t === 'done' || msg.t === 'out') && race?.id === msg.id) {
     race.theirs = msg.t === 'out' ? 'out' : msg.s;
     update();
@@ -178,7 +187,7 @@ function receive(msg) {
 
 export function take(game, query) {
   if (!pending || pending.game !== game || query.get('race') !== pending.id) return null;
-  race = { id: pending.id, game };
+  race = { id: pending.id, game, vs: !!pending.level.vs };
   playing = true;
   const level = pending.level;
   pending = null;
@@ -190,12 +199,12 @@ export function take(game, query) {
 export function share(game, snapshot) {
   if (status !== 'on' || !myPick) return;
   const id = Date.now().toString(36);
-  race = { id, game };
+  race = { id, game, vs: !!snapshot.vs };
   playing = true;
   myPick = false;
   send({ t: 'race', id, game, level: JSON.parse(JSON.stringify(snapshot)) });
   changed();
-  toast('Sent to your friend. Race!');
+  toast(race.vs ? 'Sent to your friend. Battle!' : 'Sent to your friend. Race!');
 }
 
 // On a win: returns the race part of the win card, with its own buttons in place of the game's
@@ -212,7 +221,8 @@ export function finish(game, seconds, next) {
 
 // Called on every screen change: leaving a race level unfinished means giving up on it.
 export function leave() {
-  if (playing && race.mine == null) {
+  // A head-to-head game is saved and carries on; only Give up ends it.
+  if (playing && race.mine == null && !race.vs) {
     race.mine = 'out';
     send({ t: 'out', id: race.id });
     update();
@@ -232,7 +242,7 @@ function invite() {
     h('div', { class: 'card' },
       h('h2', { id: 'race-invite-title' }, 'Your friend picked'),
       h('p', { class: 'race-pick' }, describe(pending.game, pending.level)),
-      h('p', { class: 'muted' }, 'Same level for both of you. Fastest time wins.'),
+      h('p', { class: 'muted' }, pending.level.vs ? 'Head to head: sink their fleet before they sink yours.' : 'Same level for both of you. Fastest time wins.'),
       h('div', { class: 'row-btns' },
         h('a', { class: 'btn big', href: playHref(), onclick: close }, 'Play'),
         h('button', { class: 'btn big ghost', onclick: close }, 'Not now')))));
@@ -243,6 +253,7 @@ function closeInvite() { document.getElementById('race-invite')?.remove(); }
 // 'me', 'them', 'tie' or 'none' once both sides are in; null before.
 function winner() {
   const { mine, theirs } = race;
+  if (race.vs) return mine == null ? null : mine === 'won' ? 'me' : 'them';
   if (mine == null || theirs == null) return null;
   if (mine === 'out') return theirs === 'out' ? 'none' : 'them';
   if (theirs === 'out') return 'me';
@@ -268,7 +279,7 @@ function update() {
 }
 
 function drawCard(w) {
-  const time = t => (t === 'out' ? 'gave up' : t == null ? 'still playing…' : fmtTime(t));
+  const time = t => (t === 'out' ? 'gave up' : t === 'won' || t === 'lost' ? t : t == null ? 'still playing…' : fmtTime(t));
   const row = (who, t, won) => h('div', { class: 'race-row' + (won ? ' won' : '') }, h('span', {}, who), h('span', {}, time(t)));
   const menu = label => h('a', { class: 'btn big ghost', href: '#/' }, label);
   // Only the player whose pick it is can start the next race. A friend's pick waiting comes
@@ -284,6 +295,43 @@ function drawCard(w) {
     row('Friend', race.theirs, w === 'them'),
     h('p', { class: 'muted race-score' }, score()),
     h('div', { class: 'row-btns' }, actions));
+}
+
+// --- Head to head ---
+
+const gameFns = new Set();
+function deliver() {
+  const msgs = inbox;
+  inbox = [];
+  msgs.forEach(m => gameFns.forEach(fn => fn(m)));
+  changed();
+}
+// A move for the friend's copy of this game. battle: the game's own id for this match.
+export function sendGame(game, battle, msg) { send({ ...msg, t: 'game', game, battle }); }
+// fn(msg) for each move from the friend, including ones that came while away. Returns a stop.
+export function onGame(fn) {
+  gameFns.add(fn);
+  if (inbox.length) deliver();
+  return () => gameFns.delete(fn);
+}
+export const isConnected = () => status === 'on';
+export const isMyPick = () => status === 'on' && myPick;
+
+// A head-to-head game is over: count it, and return the win card's race part (null if this
+// screen didn't start the match, after a reload say; the tally still counts it).
+export function settle(game, won, next) {
+  if (!race || race.game !== game || !race.vs) {
+    tally[won ? 'me' : 'them']++;
+    changed();
+    return null;
+  }
+  if (race.mine != null) return card;
+  race.mine = won ? 'won' : 'lost';
+  race.theirs = won ? 'lost' : 'won';
+  race.next = next;
+  card = h('div', { class: 'race-result' });
+  update();
+  return card;
 }
 
 // --- Screens ---
@@ -343,6 +391,7 @@ const kept = load(KEY, null);
 if (kept) {
   ({ status, code, me, friend, isHost, myPick, pending } = kept);
   seen = kept.seen || [];
+  inbox = kept.inbox || [];
   tally = kept.tally || tally;
   listen();
   if (pending) invite();

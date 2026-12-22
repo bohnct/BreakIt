@@ -178,7 +178,35 @@ function pipes() {
   return tiles + pipes + plants + `<circle cx="${tx}" cy="${ty}" r="3.4" fill="${W}" stroke="currentColor" stroke-width=".7"/>`;
 }
 
-const SCENES = { pans, blocks, mahjong, links, solitaire, hola, loop, balance, mines, pipes };
+function chain() {
+  // A short ladder, COLD to WARM, with the letter each step changed coloured in.
+  const words = ['cold', 'cord', 'word', 'ward', 'warm'], cols = [null, P.teal, P.yellow, P.sky, P.orange];
+  const u = 12.4, x0 = 55, y0 = 3;
+  let out = '';
+  words.forEach((w, r) => [...w].forEach((ch, c) => {
+    const x = x0 + c * (u + 1.6), y = y0 + r * (u + 0.6);
+    const changed = r > 0 && words[r - 1][c] !== ch, fixed = r === 0 || r === words.length - 1;
+    out += `<rect x="${x}" y="${y}" width="${u}" height="${u - 0.8}" rx="2.4" fill="${changed ? cols[r] : fixed ? 'var(--tile)' : 'none'}" stroke="${changed ? 'none' : 'currentColor'}" stroke-opacity=".35" stroke-width=".8"/>`;
+    out += `<text x="${x + u / 2}" y="${y + u / 2 + 2.6}" font-size="7.5" font-weight="700" text-anchor="middle" fill="${changed ? '#000' : 'currentColor'}">${ch.toUpperCase()}</text>`;
+  }));
+  return out;
+}
+
+function fleet() {
+  // A corner of enemy waters mid-battle: misses, a ship being hit, and one already sunk.
+  const map = ['..o.....', 'm..m.SSS', '..o..m..', '.m.HH...', '......m.'];
+  const u = 11.6, x0 = 34, y0 = 4;
+  let out = '';
+  map.forEach((row, r) => [...row].forEach((ch, c) => {
+    const x = x0 + c * u, y = y0 + r * u;
+    const fill = ch === 'H' ? P.orange : ch === 'S' ? P.red : 'var(--tile)';
+    out += `<rect x="${x + 0.6}" y="${y + 0.6}" width="${u - 1.2}" height="${u - 1.2}" rx="2" fill="${fill}"/>`;
+    if (ch === 'm') out += `<circle cx="${x + u / 2}" cy="${y + u / 2}" r="1.6" fill="currentColor" fill-opacity=".55"/>`;
+  }));
+  return out;
+}
+
+const SCENES = { pans, blocks, mahjong, links, solitaire, hola, loop, balance, mines, pipes, chain, fleet };
 
 export function preview(id) {
   return h('div', { class: 'hero', 'aria-hidden': 'true', html: `<svg viewBox="0 0 160 70" class="hero-art">${SCENES[id]()}</svg>` });
