@@ -192,7 +192,21 @@ function chain() {
   return out;
 }
 
-const SCENES = { pans, blocks, mahjong, links, solitaire, hola, loop, balance, mines, pipes, chain };
+function fleet() {
+  // A corner of enemy waters mid-battle: misses, a ship being hit, and one already sunk.
+  const map = ['..o.....', 'm..m.SSS', '..o..m..', '.m.HH...', '......m.'];
+  const u = 11.6, x0 = 34, y0 = 4;
+  let out = '';
+  map.forEach((row, r) => [...row].forEach((ch, c) => {
+    const x = x0 + c * u, y = y0 + r * u;
+    const fill = ch === 'H' ? P.orange : ch === 'S' ? P.red : 'var(--tile)';
+    out += `<rect x="${x + 0.6}" y="${y + 0.6}" width="${u - 1.2}" height="${u - 1.2}" rx="2" fill="${fill}"/>`;
+    if (ch === 'm') out += `<circle cx="${x + u / 2}" cy="${y + u / 2}" r="1.6" fill="currentColor" fill-opacity=".55"/>`;
+  }));
+  return out;
+}
+
+const SCENES = { pans, blocks, mahjong, links, solitaire, hola, loop, balance, mines, pipes, chain, fleet };
 
 export function preview(id) {
   return h('div', { class: 'hero', 'aria-hidden': 'true', html: `<svg viewBox="0 0 160 70" class="hero-art">${SCENES[id]()}</svg>` });

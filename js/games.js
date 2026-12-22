@@ -79,6 +79,13 @@ export const games = [
     statsKey: 'games.chain.stats',
     load: () => import('../games/chain/index.js'),
   },
+  {
+    id: 'fleet',
+    title: 'Sink the Fleet',
+    blurb: 'Find and sink the hidden ships',
+    statsKey: 'games.fleet.stats',
+    load: () => import('../games/fleet/index.js'),
+  },
 ];
 
 export const getGame = id => games.find(g => g.id === id);

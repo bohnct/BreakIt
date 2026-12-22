@@ -614,6 +614,33 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .wc-key:active { background: var(--fg); color: var(--bg); }
 .wc-stage.done .wc-link { background: #7cc94a; }
 
+/* Sink the Fleet. --big and --small are the grids' widths (set from board.js). Misses are dots,
+   hits orange, sunk ships red; your own ships show in their own colours. */
+.fl-stage { gap: 12px; user-select: none; -webkit-user-select: none; }
+.fl-status { margin: 0; min-height: 22px; font-weight: 600; text-align: center; }
+.fl-grid { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; width: var(--big); }
+.fl-grid[hidden] { display: none; }
+.fl-mine { width: var(--small); }
+.fl-stage.placing .fl-mine { width: var(--big); }
+.fl-cell { aspect-ratio: 1; background: var(--tile); border-radius: 3px; position: relative; }
+.fl-theirs.aim .fl-cell:not(.miss):not(.hit):not(.sunk) { cursor: crosshair; }
+.fl-cell.miss::after {
+  content: ''; position: absolute; inset: 0; margin: auto; width: 22%; height: 22%;
+  border-radius: 50%; background: var(--muted);
+}
+.fl-cell.hit { background: #ff8c1a; }
+.fl-cell.sunk { background: #f94144; }
+.fl-mine .fl-cell.hit, .fl-mine .fl-cell.sunk { box-shadow: inset 0 0 0 2px var(--bg); }
+.fl-cell.reveal { box-shadow: inset 0 0 0 2px var(--muted); }
+.fl-cell.sel { box-shadow: inset 0 0 0 3px var(--fg); }
+.fl-cell.last { outline: 2px solid var(--fg); outline-offset: -1px; z-index: 1; }
+.fl-stage.placing .fl-mine .fl-cell { cursor: pointer; }
+.fl-tracker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 13px; }
+.fl-tracker[hidden] { display: none; }
+.fl-ship { width: calc(var(--len) * 9px); height: 8px; border-radius: 4px; background: var(--fg); }
+.fl-ship.gone { background: #f94144; opacity: .45; }
+.fl-label { margin: 0; text-align: center; font-size: 13px; max-width: var(--big); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
