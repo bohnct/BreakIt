@@ -579,6 +579,41 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
   font: inherit; text-transform: uppercase; letter-spacing: .15em;
 }
 
+/* Word Chain: a ladder of letter boxes from the start word down to the end word, and an
+   on-screen keyboard (so phones never pop up their own keyboard or zoom in). */
+.wc-stage { gap: 14px; user-select: none; -webkit-user-select: none; }
+.wc-ladder { display: flex; flex-direction: column; align-items: center; }
+.wc-row { display: flex; gap: 6px; padding: 3px; border-radius: 12px; border: 1px solid transparent; }
+.wc-row:not(.fixed) { cursor: pointer; }
+.wc-row.active { border-color: var(--line-strong); }
+.wc-cell {
+  width: min(48px, calc((var(--vw, 100vw) - 80px) / 5)); aspect-ratio: 1;
+  display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 8px;
+  font-size: 24px; font-weight: 700; text-transform: uppercase;
+}
+.wc-row.fixed .wc-cell { background: var(--tile); border-color: var(--tile); }
+.wc-cell.cursor { border-color: var(--fg); box-shadow: inset 0 -3px 0 var(--fg); }
+/* The letter a step changed, in Vivid green; black text reads on it in Night and Day. */
+.wc-cell.changed, .wc-row.fixed .wc-cell.changed { background: #7cc94a; border-color: #7cc94a; color: #000; }
+.wc-row.wrong .wc-cell { color: #f94144; border-color: #f94144; }
+.wc-row.wrong .wc-cell.changed { background: none; }
+.wc-link { width: 2px; height: 10px; background: var(--line); border-radius: 1px; }
+.wc-link.broken { background: #f94144; width: 4px; }
+.wc-note { min-height: 20px; margin: 0; text-align: center; }
+.wc-keys { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 528px; }
+.wc-keys[hidden] { display: none; }
+.wc-krow { display: flex; gap: 5px; justify-content: center; }
+.wc-key {
+  flex: 1; max-width: 44px; height: 48px; padding: 0;
+  border: 1px solid var(--line-strong); border-radius: 8px;
+  background: none; color: var(--fg); font: inherit; font-size: 18px; font-weight: 600;
+  touch-action: manipulation;
+}
+.wc-key.wide { flex: 1.5; max-width: 66px; font-size: 14px; }
+.wc-key:active { background: var(--fg); color: var(--bg); }
+.wc-stage.done .wc-link { background: #7cc94a; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }

@@ -178,7 +178,21 @@ function pipes() {
   return tiles + pipes + plants + `<circle cx="${tx}" cy="${ty}" r="3.4" fill="${W}" stroke="currentColor" stroke-width=".7"/>`;
 }
 
-const SCENES = { pans, blocks, mahjong, links, solitaire, hola, loop, balance, mines, pipes };
+function chain() {
+  // A short ladder, COLD to WARM, with the letter each step changed coloured in.
+  const words = ['cold', 'cord', 'word', 'ward', 'warm'], cols = [null, P.teal, P.yellow, P.sky, P.orange];
+  const u = 12.4, x0 = 55, y0 = 3;
+  let out = '';
+  words.forEach((w, r) => [...w].forEach((ch, c) => {
+    const x = x0 + c * (u + 1.6), y = y0 + r * (u + 0.6);
+    const changed = r > 0 && words[r - 1][c] !== ch, fixed = r === 0 || r === words.length - 1;
+    out += `<rect x="${x}" y="${y}" width="${u}" height="${u - 0.8}" rx="2.4" fill="${changed ? cols[r] : fixed ? 'var(--tile)' : 'none'}" stroke="${changed ? 'none' : 'currentColor'}" stroke-opacity=".35" stroke-width=".8"/>`;
+    out += `<text x="${x + u / 2}" y="${y + u / 2 + 2.6}" font-size="7.5" font-weight="700" text-anchor="middle" fill="${changed ? '#000' : 'currentColor'}">${ch.toUpperCase()}</text>`;
+  }));
+  return out;
+}
+
+const SCENES = { pans, blocks, mahjong, links, solitaire, hola, loop, balance, mines, pipes, chain };
 
 export function preview(id) {
   return h('div', { class: 'hero', 'aria-hidden': 'true', html: `<svg viewBox="0 0 160 70" class="hero-art">${SCENES[id]()}</svg>` });

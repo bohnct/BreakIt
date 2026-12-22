@@ -72,6 +72,13 @@ export const games = [
     statsKey: 'games.pipes.stats',
     load: () => import('../games/pipes/index.js'),
   },
+  {
+    id: 'chain',
+    title: 'Word Chain',
+    blurb: 'Change one letter at a time',
+    statsKey: 'games.chain.stats',
+    load: () => import('../games/chain/index.js'),
+  },
 ];
 
 export const getGame = id => games.find(g => g.id === id);

@@ -89,6 +89,13 @@ The garden is tiled with pipe pieces: ends, straights, bends and tees. Water flo
 - **Difficulty:** graded by the hardest kind of step the solver needed. Easy: each pipe follows from its neighbours (it can't point at a wall or a closed side). Medium: also no loops and no group of pipes sealed off from the rest. Hard: also thinking a move ahead (trying a pipe one way and seeing it fail), and of several candidates the one needing the most of those is kept.
 - **Sizes:** 5×5 to 9×9. **Random level:** any difficulty, with a bigger garden now and then. **Custom level:** pick the size and difficulty.
 
+**Word Chain**: change one letter at a time (added 2026-12-22).
+Get from the top word to the bottom word. Each blank takes a word that changes exactly one letter of the word above, with the other letters staying in place, and the last blank must also be one letter from the bottom word. Type on the on-screen keyboard (a hardware keyboard works too). Copy puts the word above into the blank so you only change one letter; tap a letter to change just that one. The letter each step changed turns green, a word not in the list turns red, and a red link marks two words more than one letter apart. Hint fills in a word that still leads to the end, keeping as many of yours as it can. Hint and Clear sit at the top.
+
+- **Words:** from SCOWL (a free English word list graded by how common words are), built into `games/chain/words.js` by `tools/build-words.js`. Starts and ends are very common words, never plurals or past tenses; the game's own answers use common words; less common ones are still accepted when typed. Rude words are never used in a puzzle or a hint.
+- **Levels:** generated on the device. The number of blanks is always the fewest steps the change can take, so every answer is as short as possible.
+- **Difficulty:** Easy 2 blanks, Medium 3, Hard 4. **Letters:** 3, 4 or 5. **Random level:** 4 letters, any difficulty. **Custom level:** pick both.
+
 **Colours:** the puzzles share one palette, Vivid (`js/colours.js`, since 1.29.0): the original colours made brighter, with near-duplicates swapped for pink, purple, sky blue and brown, so every pair is clearly different. Card suits, Mines numbers and the garden keep their own colours. [docs/colours.md](docs/colours.md) lists every scheme considered, with scores and how to change it.
 
 An unfinished game saves itself whenever you leave it: the back arrow, switching apps, or closing the app. That game's page then shows a Continue button. Starting a new game replaces the saved one.
