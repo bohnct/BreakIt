@@ -84,14 +84,14 @@ export function mountBoard(el, query) {
     return el;
   };
   const theirGrid = grid('fl-theirs'), myGrid = grid('fl-mine');
-  // A summary line above each board: every ship as a bar, sunk ones hollow.
+  // Both sides' ships together above the boards: every ship as a bar, sunk ones hollow.
   const myTracker = h('div', { class: 'fl-tracker' }), theirTracker = h('div', { class: 'fl-tracker' });
   const myLabel = h('p', { class: 'fl-label muted' }, 'Tap a ship to pick it, tap a square to move it there, tap it again to turn it.');
   const shuffleBtn = h('button', { class: 'btn', onclick: () => shuffle() }, 'Shuffle');
   const startBtn = h('button', { class: 'btn', onclick: () => start() }, vs ? 'Ready' : 'Start');
   const quitBtn = h('button', { class: 'btn', onclick: () => giveUp() }, 'Give up');
   const controls = h('div', { class: 'controls' });
-  const stage = h('div', { class: 'stage fl-stage' }, controls, statusEl, myLabel, myTracker, myGrid, theirTracker, theirGrid);
+  const stage = h('div', { class: 'stage fl-stage' }, controls, statusEl, myLabel, h('div', { class: 'fl-summary' }, myTracker, theirTracker), myGrid, theirGrid);
   el.append(bar, limitEl, stage);
 
   // Exact square sizes in pixels (Safari won't shrink grid squares to a width by itself). Both

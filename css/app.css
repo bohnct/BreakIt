@@ -663,6 +663,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .fl-tracker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 13px; }
 .fl-tracker[hidden] { display: none; }
 .fl-who { min-width: 76px; text-align: right; }
+.fl-summary { display: flex; flex-direction: column; gap: 6px; }
+.fl-summary .fl-tracker { justify-content: flex-start; }
 .fl-ship { width: calc(var(--len) * 9px); height: 8px; border-radius: 4px; background: var(--fg); }
 .fl-ship.gone { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .fl-label { margin: 0; text-align: center; font-size: 13px; max-width: 440px; }
