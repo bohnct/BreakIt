@@ -1,4 +1,4 @@
-import { h, header, fmtTime, viewWidth, toast } from '../../js/ui.js';
+import { h, header, fmtTime, viewWidth, viewHeight, toast } from '../../js/ui.js';
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
@@ -93,10 +93,16 @@ export function mountBoard(el, query) {
   const stage = h('div', { class: 'stage fl-stage' }, controls, statusEl, theirGrid, tracker, myLabel, myGrid);
   el.append(bar, limitEl, stage);
 
+  // Exact square sizes in pixels (Safari won't shrink grid squares to a width by itself). Both
+  // grids fit on one screen where they can: the big one plus your fleet at 58% of it.
   const sizeGrids = () => {
-    const W = Math.min(viewWidth() - 32, 440);
-    stage.style.setProperty('--big', `${W}px`);
-    stage.style.setProperty('--small', `${Math.round(W * 0.58)}px`);
+    const full = Math.min(viewWidth() - 32, 440);
+    // On a short screen keep the squares big enough to tap; your fleet may then need a scroll.
+    const W = Math.min(full, Math.max((viewHeight() - 290) / 1.58, full * 0.85));
+    const square = w => `${Math.floor((w - 2 * (size - 1)) / size)}px`;
+    stage.style.setProperty('--sq-big', square(W));
+    stage.style.setProperty('--sq-small', square(W * 0.58));
+    stage.style.setProperty('--sq-place', square(full));
   };
 
   // --- Drawing ---
