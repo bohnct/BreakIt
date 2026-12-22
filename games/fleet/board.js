@@ -84,13 +84,14 @@ export function mountBoard(el, query) {
     return el;
   };
   const theirGrid = grid('fl-theirs'), myGrid = grid('fl-mine');
-  const tracker = h('div', { class: 'fl-tracker' });
-  const myLabel = h('p', { class: 'fl-label muted' }, 'Your fleet');
+  // A summary line above each board: every ship as a bar, sunk ones hollow.
+  const myTracker = h('div', { class: 'fl-tracker' }), theirTracker = h('div', { class: 'fl-tracker' });
+  const myLabel = h('p', { class: 'fl-label muted' }, 'Tap a ship to pick it, tap a square to move it there, tap it again to turn it.');
   const shuffleBtn = h('button', { class: 'btn', onclick: () => shuffle() }, 'Shuffle');
   const startBtn = h('button', { class: 'btn', onclick: () => start() }, vs ? 'Ready' : 'Start');
   const quitBtn = h('button', { class: 'btn', onclick: () => giveUp() }, 'Give up');
   const controls = h('div', { class: 'controls' });
-  const stage = h('div', { class: 'stage fl-stage' }, controls, statusEl, theirGrid, tracker, myLabel, myGrid);
+  const stage = h('div', { class: 'stage fl-stage' }, controls, statusEl, myLabel, myTracker, myGrid, theirTracker, theirGrid);
   el.append(bar, limitEl, stage);
 
   // Exact square sizes in pixels (Safari won't shrink grid squares to a width by itself). Both
@@ -123,32 +124,41 @@ export function mountBoard(el, query) {
       // Your ships keep their colour when hit (a cross marks the hit); sunk ones lose it.
       c.style.background = o != null && showShips && v !== SUNK ? SHIP_COLOURS[o % SHIP_COLOURS.length] : '';
     });
-    gridEl.querySelectorAll('.fl-wreck').forEach(w => w.remove());
-    (sunk || []).forEach(sq => gridEl.append(outline(sq, 'sunk')));
-    // At the end, their ships still afloat are shown dashed.
+    // Outlines for sunk ships, and at the end their ships still afloat (dashed). Ones already
+    // drawn stay put, so a sinking plays its animation once, not on every move.
+    const want = new Map((sunk || []).map(sq => [`sunk:${sq}`, [sq, 'sunk']]));
     if (!showShips && g.phase === 'over') {
       (ships || []).map(s => cells(s, size)).filter(sq => !sq.every(k => shots[k] === SUNK))
-        .forEach(sq => gridEl.append(outline(sq, 'afloat')));
+        .forEach(sq => want.set(`afloat:${sq}`, [sq, 'afloat']));
     }
+    gridEl.querySelectorAll('.fl-wreck').forEach(w => { if (!want.delete(w.dataset.key)) w.remove(); });
+    want.forEach(([sq, cls], key) => { const w = outline(sq, cls); w.dataset.key = key; gridEl.append(w); });
   }
 
   function render() {
     const placing = g.phase === 'place';
     stage.classList.toggle('placing', placing);
     theirGrid.hidden = placing;
-    tracker.hidden = placing;
-    myLabel.textContent = placing ? 'Tap a ship to pick it, tap a square to move it there, tap it again to turn it.' : 'Your fleet';
+    theirTracker.hidden = placing;
+    myTracker.hidden = placing;
+    myLabel.hidden = !placing;
     controls.replaceChildren(...(placing ? [shuffleBtn, startBtn] : vs && g.phase !== 'over' ? [quitBtn] : []));
     controls.hidden = !controls.children.length;
     paint(myGrid, { ships: g.mine, shots: g.atMe, showShips: true, selectedShip: selected, lastShot: g.phase === 'battle' && turn() === 'me' ? g.lastAtMe : null, sunk: g.sunkMe });
     if (!placing) {
       paint(theirGrid, { ships: g.phase === 'over' ? (g.theirs || g.theirFleet) : null, shots: g.atThem, showShips: false, lastShot: g.last, sunk: g.sunkThem });
-      // Their ships, longest first, with the sunk ones struck off.
+      // Their ships, longest first, with the sunk ones hollow.
       const gone = {};
       g.sunkThem.forEach(sq => { gone[sq.length] = (gone[sq.length] || 0) + 1; });
-      tracker.replaceChildren(h('span', { class: 'muted' }, 'Their ships'), ...FLEETS[size].map(len => {
+      theirTracker.replaceChildren(h('span', { class: 'fl-who muted' }, vs ? 'Friend' : 'Computer'), ...FLEETS[size].map(len => {
         const sunk = gone[len] > 0 && gone[len]--;
         return h('span', { class: 'fl-ship' + (sunk ? ' gone' : ''), style: `--len:${len}` });
+      }));
+      // Yours, in their own colours.
+      const mine = g.mine.map((ship, i) => ({ ship, colour: SHIP_COLOURS[i % SHIP_COLOURS.length] })).sort((a, b) => b.ship.len - a.ship.len);
+      myTracker.replaceChildren(h('span', { class: 'fl-who muted' }, 'You'), ...mine.map(({ ship, colour }) => {
+        const sunk = cells(ship, size).every(k => g.atMe[k] === SUNK);
+        return h('span', { class: 'fl-ship' + (sunk ? ' gone' : ''), style: `--len:${ship.len}${sunk ? '' : `;background:${colour}`}` });
       }));
     }
     theirGrid.classList.toggle('aim', g.phase === 'battle' && turn() === 'me' && g.pending == null && (!vs || g.ready.them));
