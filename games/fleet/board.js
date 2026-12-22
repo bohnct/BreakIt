@@ -1,4 +1,4 @@
-import { h, header, fmtTime, viewWidth, toast } from '../../js/ui.js';
+import { h, header, fmtTime, viewWidth, viewHeight, toast } from '../../js/ui.js';
 import { load, save, remove } from '../../js/storage.js';
 import * as playtimer from '../../js/playtimer.js';
 import { autosave } from '../../js/autosave.js';
@@ -93,23 +93,43 @@ export function mountBoard(el, query) {
   const stage = h('div', { class: 'stage fl-stage' }, controls, statusEl, theirGrid, tracker, myLabel, myGrid);
   el.append(bar, limitEl, stage);
 
+  // Exact square sizes in pixels (Safari won't shrink grid squares to a width by itself). Both
+  // grids fit on one screen where they can: the big one plus your fleet at 58% of it.
   const sizeGrids = () => {
-    const W = Math.min(viewWidth() - 32, 440);
-    stage.style.setProperty('--big', `${W}px`);
-    stage.style.setProperty('--small', `${Math.round(W * 0.58)}px`);
+    const full = Math.min(viewWidth() - 32, 440);
+    // On a short screen keep the squares big enough to tap; your fleet may then need a scroll.
+    const W = Math.min(full, Math.max((viewHeight() - 290) / 1.58, full * 0.85));
+    const square = w => `${Math.floor((w - 2 * (size - 1)) / size)}px`;
+    stage.style.setProperty('--sq-big', square(W));
+    stage.style.setProperty('--sq-small', square(W * 0.58));
+    stage.style.setProperty('--sq-place', square(full));
   };
 
   // --- Drawing ---
-  function paint(gridEl, { ships, shots, showShips, selectedShip, lastShot }) {
+  // An outline over a ship's squares: solid for a sunk ship, dashed for one shown at the end.
+  const outline = (squares, cls) => {
+    const rs = squares.map(k => Math.floor(k / size)), cs = squares.map(k => k % size);
+    const r = Math.min(...rs), c = Math.min(...cs);
+    return h('i', { class: `fl-wreck ${cls}`, style: `--r:${r};--c:${c};--h:${Math.max(...rs) - r + 1};--w:${Math.max(...cs) - c + 1}` });
+  };
+  function paint(gridEl, { ships, shots, showShips, selectedShip, lastShot, sunk }) {
     const owner = new Map();
     (ships || []).forEach((s, i) => cells(s, size).forEach(k => owner.set(k, i)));
-    [...gridEl.children].forEach((c, k) => {
+    gridEl.querySelectorAll('.fl-cell').forEach((c, k) => {
       const v = shots ? shots[k] : 0, o = owner.get(k);
       c.className = 'fl-cell' + (v === MISS ? ' miss' : v === HIT ? ' hit' : v === SUNK ? ' sunk' : '') +
-        (o != null && showShips ? ' ship' : '') + (o != null && !showShips && g.phase === 'over' && !v ? ' reveal' : '') +
+        (o != null && showShips ? ' ship' : '') +
         (o != null && o === selectedShip ? ' sel' : '') + (k === lastShot ? ' last' : '');
-      c.style.background = o != null && showShips && !v ? SHIP_COLOURS[o % SHIP_COLOURS.length] : '';
+      // Your ships keep their colour when hit (a cross marks the hit); sunk ones lose it.
+      c.style.background = o != null && showShips && v !== SUNK ? SHIP_COLOURS[o % SHIP_COLOURS.length] : '';
     });
+    gridEl.querySelectorAll('.fl-wreck').forEach(w => w.remove());
+    (sunk || []).forEach(sq => gridEl.append(outline(sq, 'sunk')));
+    // At the end, their ships still afloat are shown dashed.
+    if (!showShips && g.phase === 'over') {
+      (ships || []).map(s => cells(s, size)).filter(sq => !sq.every(k => shots[k] === SUNK))
+        .forEach(sq => gridEl.append(outline(sq, 'afloat')));
+    }
   }
 
   function render() {
@@ -120,9 +140,9 @@ export function mountBoard(el, query) {
     myLabel.textContent = placing ? 'Tap a ship to pick it, tap a square to move it there, tap it again to turn it.' : 'Your fleet';
     controls.replaceChildren(...(placing ? [shuffleBtn, startBtn] : vs && g.phase !== 'over' ? [quitBtn] : []));
     controls.hidden = !controls.children.length;
-    paint(myGrid, { ships: g.mine, shots: g.atMe, showShips: true, selectedShip: selected, lastShot: g.phase === 'battle' && turn() === 'me' ? g.lastAtMe : null });
+    paint(myGrid, { ships: g.mine, shots: g.atMe, showShips: true, selectedShip: selected, lastShot: g.phase === 'battle' && turn() === 'me' ? g.lastAtMe : null, sunk: g.sunkMe });
     if (!placing) {
-      paint(theirGrid, { ships: g.phase === 'over' ? (g.theirs || g.theirFleet) : null, shots: g.atThem, showShips: false, lastShot: g.last });
+      paint(theirGrid, { ships: g.phase === 'over' ? (g.theirs || g.theirFleet) : null, shots: g.atThem, showShips: false, lastShot: g.last, sunk: g.sunkThem });
       // Their ships, longest first, with the sunk ones struck off.
       const gone = {};
       g.sunkThem.forEach(sq => { gone[sq.length] = (gone[sq.length] || 0) + 1; });
