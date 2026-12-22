@@ -614,31 +614,56 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .wc-key:active { background: var(--fg); color: var(--bg); }
 .wc-stage.done .wc-link { background: #7cc94a; }
 
-/* Sink the Fleet. --big and --small are the grids' widths (set from board.js). Misses are dots,
-   hits orange, sunk ships red; your own ships show in their own colours. */
+/* Sink the Fleet. --sq is one square (set from board.js). A miss is a dot, a hit bright red with
+   a cross, and a sunk ship loses its colour and becomes a hollow outline of its shape, so hits
+   still to finish off stand out. Your own ships show in their own colours. */
 .fl-stage { gap: 12px; user-select: none; -webkit-user-select: none; }
 .fl-status { margin: 0; min-height: 22px; font-weight: 600; text-align: center; }
-.fl-grid { --sq: var(--sq-big); display: grid; grid-template-columns: repeat(var(--n), var(--sq)); grid-auto-rows: var(--sq); gap: 2px; }
+.fl-grid { --sq: var(--sq-big); display: grid; grid-template-columns: repeat(var(--n), var(--sq)); grid-auto-rows: var(--sq); gap: 2px; position: relative; }
 .fl-grid[hidden] { display: none; }
 .fl-mine { --sq: var(--sq-small); }
 .fl-stage.placing .fl-mine { --sq: var(--sq-place); }
 .fl-cell { width: var(--sq); height: var(--sq); background: var(--tile); border-radius: 3px; position: relative; }
 .fl-theirs.aim .fl-cell:not(.miss):not(.hit):not(.sunk) { cursor: crosshair; }
 .fl-cell.miss::after {
-  content: ''; position: absolute; inset: 0; margin: auto; width: 22%; height: 22%;
+  content: ''; position: absolute; inset: 0; margin: auto; width: 24%; height: 24%;
   border-radius: 50%; background: var(--muted);
 }
-.fl-cell.hit { background: #ff8c1a; }
-.fl-cell.sunk { background: #f94144; }
-.fl-mine .fl-cell.hit, .fl-mine .fl-cell.sunk { box-shadow: inset 0 0 0 2px var(--bg); }
-.fl-cell.reveal { box-shadow: inset 0 0 0 2px var(--muted); }
+.fl-cell.hit { background: #f94144; }
+/* A cross on every hit: two bars, black so it reads on red and on your ships' colours. */
+.fl-cell.hit::before, .fl-cell.hit::after {
+  content: ''; position: absolute; left: 20%; right: 20%; top: calc(50% - 1.5px); height: 3px;
+  border-radius: 2px; background: #000; transform: rotate(45deg);
+}
+.fl-cell.hit::after { transform: rotate(-45deg); }
+.fl-cell.sunk { background: transparent; }
+.fl-wreck {
+  position: absolute; pointer-events: none;
+  left: calc(var(--c) * (var(--sq) + 2px)); top: calc(var(--r) * (var(--sq) + 2px));
+  width: calc(var(--w) * (var(--sq) + 2px) - 2px); height: calc(var(--h) * (var(--sq) + 2px) - 2px);
+  border-radius: calc(var(--sq) * .3);
+}
+.fl-wreck.sunk {
+  border: 2px solid var(--fg);
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 7px);
+  animation: fl-sink .6s ease-out;
+}
+.fl-wreck.afloat { border: 2px dashed var(--muted); }
 .fl-cell.sel { box-shadow: inset 0 0 0 3px var(--fg); }
 .fl-cell.last { outline: 2px solid var(--fg); outline-offset: -1px; z-index: 1; }
+.fl-cell.hit.last { animation: fl-hit .45s ease-out; }
+.fl-cell.miss.last::before {
+  content: ''; position: absolute; inset: 0; margin: auto; width: 24%; height: 24%; border-radius: 50%;
+  border: 2px solid var(--muted); animation: fl-splash .6s ease-out forwards;
+}
+@keyframes fl-hit { 0% { transform: scale(.6); background: #fff; } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes fl-splash { from { transform: scale(1); opacity: 1; } to { transform: scale(3.4); opacity: 0; } }
+@keyframes fl-sink { 0% { background-color: #f94144; transform: scale(1.06); } 100% { background-color: transparent; transform: scale(1); } }
 .fl-stage.placing .fl-mine .fl-cell { cursor: pointer; }
 .fl-tracker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 13px; }
 .fl-tracker[hidden] { display: none; }
 .fl-ship { width: calc(var(--len) * 9px); height: 8px; border-radius: 4px; background: var(--fg); }
-.fl-ship.gone { background: #f94144; opacity: .45; }
+.fl-ship.gone { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .fl-label { margin: 0; text-align: center; font-size: 13px; max-width: 440px; }
 
 @media (prefers-reduced-motion: reduce) {

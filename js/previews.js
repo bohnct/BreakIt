@@ -193,17 +193,17 @@ function chain() {
 }
 
 function fleet() {
-  // A corner of enemy waters mid-battle: misses, a ship being hit, and one already sunk.
-  const map = ['..o.....', 'm..m.SSS', '..o..m..', '.m.HH...', '......m.'];
+  // A corner of enemy waters mid-battle: misses, a ship being hit, and one sunk (a hollow outline).
+  const map = ['........', 'm..m.SSS', '.....m..', '.m.HH...', '......m.'];
   const u = 11.6, x0 = 34, y0 = 4;
   let out = '';
   map.forEach((row, r) => [...row].forEach((ch, c) => {
     const x = x0 + c * u, y = y0 + r * u;
-    const fill = ch === 'H' ? P.orange : ch === 'S' ? P.red : 'var(--tile)';
-    out += `<rect x="${x + 0.6}" y="${y + 0.6}" width="${u - 1.2}" height="${u - 1.2}" rx="2" fill="${fill}"/>`;
+    if (ch !== 'S') out += `<rect x="${x + 0.6}" y="${y + 0.6}" width="${u - 1.2}" height="${u - 1.2}" rx="2" fill="${ch === 'H' ? P.red : 'var(--tile)'}"/>`;
     if (ch === 'm') out += `<circle cx="${x + u / 2}" cy="${y + u / 2}" r="1.6" fill="currentColor" fill-opacity=".55"/>`;
+    if (ch === 'H') out += `<path d="M${x + 3.6} ${y + 3.6}l4.4 4.4m0-4.4l-4.4 4.4" stroke="#000" stroke-width="1.3" stroke-linecap="round"/>`;
   }));
-  return out;
+  return out + `<rect x="${x0 + 5 * u + 0.6}" y="${y0 + u + 0.6}" width="${3 * u - 1.2}" height="${u - 1.2}" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
 }
 
 const SCENES = { pans, blocks, mahjong, links, solitaire, hola, loop, balance, mines, pipes, chain, fleet };
