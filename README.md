@@ -105,9 +105,9 @@ Each side hides a fleet on a grid (10×10 with ships of 5, 4, 3, 3 and 2, or 8×
 
 , Vivid (`js/colours.js`, since 1.29.0): the original colours made brighter, with near-duplicates swapped for pink, purple, sky blue and brown, so every pair is clearly different. Card suits, Mines numbers and the garden keep their own colours. [docs/colours.md](docs/colours.md) lists every scheme considered, with scores and how to change it.
 
-An unfinished game saves itself whenever you leave it: the back arrow, switching apps, or closing the app. That game's page then shows a Continue button. Starting a new game replaces the saved one.
+An unfinished game saves itself whenever you leave it: the back arrow, switching apps, or closing the app. That game's page then shows a Continue button. Starting a new game replaces the saved one. If the app reloads mid-game (the phone reopening it, or an update), it picks up the same game; a finished game reloads to that game's menu. App updates wait until you leave the game on screen.
 
-When you finish a level, the card that pops up has a small **See board** button in its corner: it tucks the card away to a **Show result** button so you can study the finished board, and tapping that brings the card back.
+The card that pops up when a game ends ignores taps for a moment, so a quick second tap on the winning move can't start a new level by accident (the race invite does the same). When you finish a level, the card that pops up has a small **See board** button in its corner: it tucks the card away to a **Show result** button so you can study the finished board, and tapping that brings the card back.
 
 No game has a countdown timer. Each one shows how long you've been playing, which feeds your stats.
 
