@@ -238,14 +238,17 @@ function invite() {
   closeInvite();
   if (card) drawCard(winner()); // a win card on screen swaps its waiting note for Play
   const close = () => closeInvite();
-  document.body.append(h('div', { id: 'race-invite', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'race-invite-title' },
+  // Ignores taps for a moment after popping up, so a tap meant for the game can't hit Play.
+  const box = h('div', { id: 'race-invite', class: 'arming', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'race-invite-title' },
     h('div', { class: 'card' },
       h('h2', { id: 'race-invite-title' }, 'Your friend picked'),
       h('p', { class: 'race-pick' }, describe(pending.game, pending.level)),
       h('p', { class: 'muted' }, pending.level.vs ? 'Head to head: sink their fleet before they sink yours.' : 'Same level for both of you. Fastest time wins.'),
       h('div', { class: 'row-btns' },
         h('a', { class: 'btn big', href: playHref(), onclick: close }, 'Play'),
-        h('button', { class: 'btn big ghost', onclick: close }, 'Not now')))));
+        h('button', { class: 'btn big ghost', onclick: close }, 'Not now'))));
+  document.body.append(box);
+  setTimeout(() => box.classList.remove('arming'), 700);
   changed();
 }
 function closeInvite() { document.getElementById('race-invite')?.remove(); }

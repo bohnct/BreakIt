@@ -359,5 +359,5 @@ export function mountBoard(el, query) {
   // Back to a computer game where it was its turn.
   if (!vs && g.phase === 'battle' && turn() === 'them') aiTimer = setTimeout(aiTurn, AI_DELAY);
 
-  return { unmount() { cleanups.forEach(fn => fn()); } };
+  return { resume: vs ? 'vs' : 1, unmount() { cleanups.forEach(fn => fn()); } };
 }

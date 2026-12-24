@@ -4,12 +4,15 @@ import * as playtimer from './playtimer.js';
 import { renderSettings } from './settings.js';
 import { applyTheme } from './theme.js';
 import * as race from './race.js';
+import { load } from './storage.js';
 
 applyTheme(playtimer.getSettings().theme);
 
 const app = document.getElementById('app');
 let current = null;
 let routeId = 0;
+let updateReady = false; // an app update is waiting: load it at the next screen change
+const playing = () => /\/play(\?|$)/.test(location.hash);
 
 function parseHash() {
   const [path, qs] = (location.hash.slice(1) || '/').split('?');
@@ -52,6 +55,9 @@ function setOrientation(anyWay) {
 }
 
 async function route() {
+  // An update arrived during a game: now that the screen is changing anyway, load it. The game
+  // being left saves itself as the page goes.
+  if (updateReady) return location.reload();
   const id = ++routeId;
   current?.unmount?.();
   current = null;
@@ -66,6 +72,12 @@ async function route() {
   if (parts[0] === 'settings') return renderSettings(app);
   const game = parts[0] === 'game' && getGame(parts[1]);
   if (!game) return location.replace('#/');
+  // Resuming with nothing to resume (the game was finished, or never got going): its menu.
+  const resume = query.get('resume');
+  if (parts[2] === 'play' && resume) {
+    const kept = load(resume === 'vs' ? 'games.fleet.vs' : game.saveKey, null);
+    if (!kept || kept.phase === 'over') return location.replace(`#/game/${game.id}`);
+  }
 
   let mod;
   try {
@@ -83,6 +95,10 @@ async function route() {
   }
   if (id !== routeId) return;
   current = mod.mount(app, parts.slice(2), query) || null;
+  // A new game's address says "start a new level", so a reload (an update, or the phone
+  // reopening the app) would throw this one away. Point the address at resuming it instead;
+  // the game saves itself whenever the app is hidden or closed.
+  if (parts[2] === 'play' && !resume) history.replaceState(null, '', `#/game/${game.id}/play?resume=${current?.resume || 1}`);
 }
 
 // Every end-of-game card gets a small corner button that tucks it away, so the finished board
@@ -90,6 +106,10 @@ async function route() {
 // unchanged. (Added here once rather than in each game: any .win.card gets it.)
 function addPeek(card) {
   card.dataset.peek = '';
+  // A card that pops up under a finger ignores taps for a moment, so a quick second tap on the
+  // winning move (or the delayed tap iPhones send after a touch) can't hit Next level.
+  card.classList.add('arming');
+  setTimeout(() => card.classList.remove('arming'), 700);
   const btn = h('button', { class: 'peek', 'aria-expanded': 'true' }, 'See board');
   btn.addEventListener('click', () => {
     const tucked = card.classList.toggle('peeking');
@@ -112,14 +132,16 @@ window.addEventListener('hashchange', route);
 route();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  // When an update takes over, reload once so every file comes from the same version. Games
-  // save themselves on the way out, so nothing is lost. (Skipped on the very first install.)
+  // When an update takes over, reload once so every file comes from the same version: straight
+  // away, or after the game on screen if one is. (Skipped on the very first install.)
   const hadController = !!navigator.serviceWorker.controller;
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloading) return;
     reloading = true;
-    location.reload();
+    // Never in the middle of a game: wait for the next screen change (see route).
+    if (playing()) updateReady = true;
+    else location.reload();
   });
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 }

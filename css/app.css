@@ -275,6 +275,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
   padding: 6px 8px; min-height: 32px;
   color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
 }
+.win.arming, #race-invite.arming { pointer-events: none; }
 .win.peeking { width: auto; padding: 0; }
 .win.peeking > :not(.peek) { display: none !important; }
 .win.peeking .peek { position: static; color: var(--fg); padding: 8px 14px; }
