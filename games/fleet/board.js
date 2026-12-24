@@ -94,16 +94,22 @@ export function mountBoard(el, query) {
   const stage = h('div', { class: 'stage fl-stage' }, controls, statusEl, myLabel, h('div', { class: 'fl-summary' }, myTracker, theirTracker), myGrid, theirGrid);
   el.append(bar, limitEl, stage);
 
-  // Exact square sizes in pixels (Safari won't shrink grid squares to a width by itself). Both
-  // grids fit on one screen where they can: the big one plus your fleet at 58% of it.
+  // Exact square sizes in pixels (Safari won't shrink grid squares to a width by itself): the
+  // big grid W wide and your fleet 58% of that. Start full width, measure how far the page
+  // spills past the screen, and shrink the grids by just that much (never below 60%).
   const sizeGrids = () => {
     const full = Math.min(viewWidth() - 32, 440);
-    // On a short screen keep the squares big enough to tap; your fleet may then need a scroll.
-    const W = Math.min(full, Math.max((viewHeight() - 290) / 1.58, full * 0.85));
     const square = w => `${Math.floor((w - 2 * (size - 1)) / size)}px`;
-    stage.style.setProperty('--sq-big', square(W));
-    stage.style.setProperty('--sq-small', square(W * 0.58));
+    const apply = W => {
+      stage.style.setProperty('--sq-big', square(W));
+      stage.style.setProperty('--sq-small', square(W * 0.58));
+    };
     stage.style.setProperty('--sq-place', square(full));
+    apply(full);
+    const over = document.documentElement.scrollHeight - window.innerHeight;
+    if (over <= 0) return;
+    if (g.phase === 'place') stage.style.setProperty('--sq-place', square(Math.max(full * 0.6, full - over - 2)));
+    else apply(Math.max(full * 0.6, full - (over + 2) / 1.58));
   };
 
   // --- Drawing ---
@@ -135,6 +141,7 @@ export function mountBoard(el, query) {
     want.forEach(([sq, cls], key) => { const w = outline(sq, cls); w.dataset.key = key; gridEl.append(w); });
   }
 
+  let sizedFor = null;
   function render() {
     const placing = g.phase === 'place';
     stage.classList.toggle('placing', placing);
@@ -163,6 +170,10 @@ export function mountBoard(el, query) {
     }
     theirGrid.classList.toggle('aim', g.phase === 'battle' && turn() === 'me' && g.pending == null && (!vs || g.ready.them));
     statusEl.textContent = statusText();
+    // The battle screen has more on it than placing: fit the grids again when that changes. A
+    // status line that wraps onto a second line can push the page over too: shrink to match.
+    if (sizedFor !== placing) { sizedFor = placing; sizeGrids(); }
+    else if (document.documentElement.scrollHeight > window.innerHeight) sizeGrids();
   }
 
   function statusText() {
@@ -340,7 +351,6 @@ export function mountBoard(el, query) {
   cleanups.push(() => clearTimeout(aiTimer));
   cleanups.push(autosave(keep));
 
-  sizeGrids();
   window.addEventListener('resize', sizeGrids);
   cleanups.push(() => window.removeEventListener('resize', sizeGrids));
   render();
