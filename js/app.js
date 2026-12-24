@@ -1,5 +1,5 @@
 import { games, getGame } from './games.js';
-import { h, header, toast } from './ui.js';
+import { h, header, toast, viewHeight } from './ui.js';
 import * as playtimer from './playtimer.js';
 import { renderSettings } from './settings.js';
 import { applyTheme } from './theme.js';
@@ -17,9 +17,20 @@ function parseHash() {
 }
 
 function renderHome(el) {
-  el.append(
+  // The home screen is exactly one screen tall: the grid's rows share whatever height is left,
+  // so every game fits without scrolling (tiles drop their blurb when rows get short).
+  const page = h('div', { class: 'home' });
+  const fit = () => {
+    if (!page.isConnected) return window.removeEventListener('resize', fit);
+    const cs = getComputedStyle(el);
+    page.style.height = `${Math.floor(viewHeight() - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom))}px`;
+  };
+  window.addEventListener('resize', fit);
+  el.append(page);
+  fit();
+  page.append(
     header('Break It'),
-    // Two columns so every game fits on one phone screen; Settings fills the last spot.
+    // Two columns; Settings fills the last spot.
     h('nav', { class: 'list menu-grid' },
       games.map(g => h('a', { class: 'tile', href: `#/game/${g.id}` },
         h('span', { class: 'tile-title' }, g.title),
